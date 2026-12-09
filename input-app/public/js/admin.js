@@ -476,6 +476,13 @@
   }
 
   // ---------- Auth ----------
+  async function syncAndRenderLists() {
+    if (typeof loadOptions === "function") {
+      try { await loadOptions(); } catch (e) { console.error("loadOptions:", e); }
+    }
+    try { renderLists(); } catch (e) { console.error("renderLists:", e); }
+  }
+
   async function checkAuth() {
     if (typeof db === "undefined" || !db || !db.auth) return;
     const { data } = await db.auth.getSession();
@@ -487,10 +494,11 @@
       return;
     }
 
+    await syncAndRenderLists();
+
     const admEl = el("adm");
     if (admEl) admEl.hidden = false;
 
-    try { renderLists(); } catch (e) { console.error("renderLists:", e); }
     loadPersonList();
   }
 
@@ -498,8 +506,12 @@
   try { bindPanel(); } catch (e) { console.error("bindPanel:", e); }
   try { bindPersonPanel(); } catch (e) { console.error("bindPersonPanel:", e); }
 
-  if (typeof loadOptions === "function") {
-    try { loadOptions(); } catch (e) { console.error("loadOptions:", e); }
-  }
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted && isAdmin) {
+      syncAndRenderLists();
+      loadPersonList();
+    }
+  });
+
   checkAuth();
 })();

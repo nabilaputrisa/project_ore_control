@@ -11,6 +11,7 @@ async function call(method, path, body) {
 
     const r = await fetch("/api" + path, {
       method,
+      cache: method === "GET" ? "no-store" : undefined,
       headers,
       body: body ? JSON.stringify(body) : undefined,
     });

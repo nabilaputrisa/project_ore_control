@@ -24,16 +24,23 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
-  // Nilai cadangan: halaman tetap jalan walau config.js berbeda atau error di tengah
-  const CFG = Object.assign({
+  // Nilai cadangan: selalu baca CONFIG terbaru secara dinamis agar sinkron setelah loadOptions()
+  const CFG_FALLBACK = {
     shifts: ["Day", "Night"],
     materials: [],
     truckTypes: {},
     lateMinutes: 30,
     destSub: { A: "River Reef", B: "Hill Reef", C: "River Reef UG_Dev", D: "River Reef UG_STP" },
-  }, typeof CONFIG === "undefined" ? {} : CONFIG);
+  };
+  const CFG = {
+    get shifts() { return typeof CONFIG !== "undefined" && Array.isArray(CONFIG.shifts) ? CONFIG.shifts : CFG_FALLBACK.shifts; },
+    get materials() { return typeof CONFIG !== "undefined" && Array.isArray(CONFIG.materials) ? CONFIG.materials : CFG_FALLBACK.materials; },
+    get truckTypes() { return typeof CONFIG !== "undefined" && CONFIG.truckTypes && typeof CONFIG.truckTypes === "object" ? CONFIG.truckTypes : CFG_FALLBACK.truckTypes; },
+    get lateMinutes() { return typeof CONFIG !== "undefined" && CONFIG.lateMinutes != null ? CONFIG.lateMinutes : CFG_FALLBACK.lateMinutes; },
+    get destSub() { return typeof CONFIG !== "undefined" && CONFIG.destSub && typeof CONFIG.destSub === "object" ? CONFIG.destSub : CFG_FALLBACK.destSub; },
+  };
 
-  const BASE_DESTS = typeof DEST !== "undefined" && DEST.length ? DEST : ["F1", "F2", "F3", "F4", "F5", "F6", "LGSP", "LGM UG", "RIM"];
+  const getBaseDests = () => (typeof DEST !== "undefined" && DEST.length ? DEST : ["F1", "F2", "F3", "F4", "F5", "F6", "LGSP", "LGM UG", "RIM"]);
 
   // ---------- bulan ----------
   const MON = ["jan", "feb", "mar", "apr", "mei", "jun", "jul", "agu", "sep", "okt", "nov", "des"];
@@ -127,7 +134,7 @@
 
   const getDestItems = () => {
     const sub = getSubCode();
-    return BASE_DESTS.map((d) => {
+    return getBaseDests().map((d) => {
       const label = /^F\d+$/i.test(d) && sub ? `${d} ${sub}` : d;
       return { value: label, label };
     });
@@ -734,6 +741,17 @@
 
     if (typeof loadOptions === "function") {
       Promise.resolve(loadOptions()).then(() => {
+        if (el("eShift")) {
+          const curShift = el("eShift").value;
+          fillSelect(el("eShift"), CFG.shifts || [], "Pilih...");
+          if (curShift) setSelectVal(el("eShift"), curShift);
+          else autoShift();
+        }
+        if (el("eTT") && el("eTT").value) {
+          const curTn = el("eTN") ? el("eTN").value : "";
+          fillSelect(el("eTN"), CFG.truckTypes[el("eTT").value] || [], "Pilih...");
+          if (curTn) setSelectVal(el("eTN"), curTn);
+        }
         if (selected) {
           updateDestDropdown();
           autoMaterial();
