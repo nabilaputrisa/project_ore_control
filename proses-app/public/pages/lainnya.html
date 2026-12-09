@@ -1,0 +1,77 @@
+<!-- TAHAP 5: ORE INVENTORY -->
+<section id="page-ore-inventory" class="page-section hidden">
+  <div class="flex-between">
+    <div>
+      <div class="section-tag">Tahap 5 • Perhitungan Gramasi Emas (Au) &amp; Perak (Ag)</div>
+      <h2 class="section-title">Ore Inventory</h2>
+      <p class="section-desc">Menggunakan data Summary Adjustment per Oreline_ID &amp; Destination untuk menghitung gramasi emas (Au) dan perak (Ag).</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <button type="button" onclick="switchPage('adjustment-summary')" class="btn-outline text-xs">
+        <span>&larr; Ke Summary Adjustment</span>
+      </button>
+      <button type="button" onclick="switchPage('adjustment-final')" class="btn-outline text-xs">
+        <span>&larr; Ke Adjustment Final</span>
+      </button>
+    </div>
+  </div>
+  <div class="card-box mt-4 p-6 text-sm text-muted">
+    <p id="ore-inv-placeholder-msg" style="margin:0;">Halaman Ore Inventory siap dihubungkan dengan data kadar Au (g/t) &amp; Ag (g/t). Saat ini terdapat <strong id="ore-inv-ready-rows">0</strong> baris Summary Adjustment yang siap diproses.</p>
+  </div>
+</section>
+
+<!-- TAHAP 6: OREFEED & REHANDLING -->
+<section id="page-orefeed" class="page-section hidden">
+  <div>
+    <div class="section-tag">Tahap 6 • Orefeed &amp; Rehandling</div>
+    <h2 class="section-title">Manajemen Orefeed &amp; Rehandling Stockpile</h2>
+  </div>
+  <div class="card-box mt-4 p-6">
+    <table class="data-table text-xs">
+      <thead>
+        <tr>
+          <th class="p-3">Date</th>
+          <th class="p-3">Shift</th>
+          <th class="p-3">Feed Source</th>
+          <th class="p-3 text-right">Feed Tonase</th>
+        </tr>
+      </thead>
+      <tbody id="orefeed-table-body"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- TAHAP 7: REKONSILIASI -->
+<section id="page-rekonsiliasi" class="page-section hidden">
+  <div>
+    <div class="section-tag">Tahap 7 • Rekonsiliasi Akhir</div>
+    <h2 class="section-title">Laporan Rekonsiliasi Penambangan</h2>
+  </div>
+  <div class="card-box mt-4 p-6 text-sm text-muted">
+    Data rekonsiliasi belum tersedia.
+  </div>
+</section>
+
+<!-- OUTPUT: DASHBOARD GRAFIK -->
+<section id="page-dashboard" class="page-section hidden">
+  <div>
+    <div class="section-tag">Output &amp; Visualisasi</div>
+    <h2 class="section-title">Dashboard Analitik &amp; Grafik Produksi</h2>
+  </div>
+
+  <div class="grid-2 mt-4">
+    <div class="card-box p-5">
+      <h3 class="card-title mb-4">Distribusi Tonase Berdasarkan Pit</h3>
+      <div class="chart-container flex items-center justify-center text-muted text-xs">
+        Grafik belum memiliki data untuk ditampilkan.
+      </div>
+    </div>
+
+    <div class="card-box p-5">
+      <h3 class="card-title mb-4">Tren Harian Tonase Ore</h3>
+      <div class="chart-container flex items-center justify-center text-muted text-xs">
+        Grafik belum memiliki data untuk ditampilkan.
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,147 @@
+<!-- TAHAP 4A: ADJUSTMENT SEMENTARA -->
+<section id="page-adjustment-sementara" class="page-section hidden">
+  <div class="flex-between">
+    <div>
+      <div class="section-tag">Tahap 4A • Buffer Oremined Input</div>
+      <h2 class="section-title">Adjustment Sementara</h2>
+      <p class="section-desc">ROMPAD mengambil data MATCH Validasi 2 dan LGSP/RIM mengambil data MATCH Validasi 1 (digabung 1 baris per Date, Shift, Project, Oreline ID, ToM, Hauler, &amp; Destination).</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <button type="button" onclick="switchPage('adjustment')" class="btn-outline">
+        <span>&larr; Ringkasan Adjustment</span>
+      </button>
+      <button type="button" onclick="switchPage('adjustment-final')" class="btn-primary text-xs">
+        <span>Ke Adjustment Final &rarr;</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="flex-between mt-4">
+    <div class="tab-group">
+      <button type="button" onclick="switchAdjTempTab('rompad')" id="adj-temp-tab-rompad" class="raw-tab-btn active">
+        <span>ROMPAD</span>
+        <span id="cnt-adj-temp-rompad" class="tab-badge">0</span>
+      </button>
+      <button type="button" onclick="switchAdjTempTab('lgsp')" id="adj-temp-tab-lgsp" class="raw-tab-btn">
+        <span>LGSP</span>
+        <span id="cnt-adj-temp-lgsp" class="tab-badge">0</span>
+      </button>
+      <button type="button" onclick="switchAdjTempTab('rim')" id="adj-temp-tab-rim" class="raw-tab-btn">
+        <span>RIM</span>
+        <span id="cnt-adj-temp-rim" class="tab-badge">0</span>
+      </button>
+    </div>
+
+    <div class="search-box">
+      <input type="text" id="adj-temp-search" oninput="renderAdjustmentSementaraPage()" placeholder="Cari Oreline_ID, ToM, Hauler, Dest..." class="search-input">
+      <svg class="icon-svg search-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+    </div>
+  </div>
+
+  <!-- 3 Sub-Tab Project untuk Adjustment Sementara ROMPAD: RR, HR, UG -->
+  <div id="adj-temp-proj-tabs" class="flex items-center gap-2 mt-3" style="flex-wrap:wrap;">
+    <div class="tab-group">
+      <button type="button" onclick="switchAdjTempProject('RR')" id="adj-temp-proj-rr" class="raw-tab-btn active">
+        <span>RR (River Reef)</span>
+        <span id="cnt-adj-temp-rr" class="tab-badge">0</span>
+      </button>
+      <button type="button" onclick="switchAdjTempProject('HR')" id="adj-temp-proj-hr" class="raw-tab-btn">
+        <span>HR (Hill Reef)</span>
+        <span id="cnt-adj-temp-hr" class="tab-badge">0</span>
+      </button>
+      <button type="button" onclick="switchAdjTempProject('RR UG')" id="adj-temp-proj-ug" class="raw-tab-btn">
+        <span>UG (DT UG)</span>
+        <span id="cnt-adj-temp-ug" class="tab-badge">0</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Cabang khusus UG (Adjustment Sementara): ORE BLAST vs MUD -->
+  <div id="adj-temp-ug-sub-tabs" class="flex items-center gap-2 mt-2 hidden" style="flex-wrap:wrap;">
+    <div class="tab-group">
+      <button type="button" onclick="switchAdjTempUgSub('ORE')" id="adj-temp-ug-ore" class="raw-tab-btn active">
+        <span>UG ORE BLAST</span>
+        <span id="cnt-adj-temp-ug-ore" class="tab-badge">0</span>
+      </button>
+      <button type="button" onclick="switchAdjTempUgSub('MUD')" id="adj-temp-ug-mud" class="raw-tab-btn">
+        <span>UG MUD</span>
+        <span id="cnt-adj-temp-ug-mud" class="tab-badge">0</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="flex items-center gap-2 mt-4" style="flex-wrap:wrap;">
+    <div class="filter-box">
+      <span class="text-xs text-muted">Tahun:</span>
+      <select id="adj-temp-filter-year" onchange="onYearMonthFilterChange('adj-temp-filter', renderAdjustmentSementaraPage)" class="select-dropdown">
+        <option value="ALL">Semua Tahun</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Bulan:</span>
+      <select id="adj-temp-filter-month" onchange="onYearMonthFilterChange('adj-temp-filter', renderAdjustmentSementaraPage)" class="select-dropdown">
+        <option value="ALL">Semua Bulan</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Tanggal:</span>
+      <input type="date" id="adj-temp-filter-date" onchange="onDatePickerFilterChange('adj-temp-filter', renderAdjustmentSementaraPage)" class="date-input-filter" title="Pilih tanggal spesifik">
+      <button type="button" id="adj-temp-filter-date-clear" onclick="clearDatePickerFilter('adj-temp-filter', renderAdjustmentSementaraPage)" class="filter-clear-btn hidden" title="Tampilkan semua tanggal">&times;</button>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Oreline_ID:</span>
+      <select id="adj-temp-filter-oreline" onchange="renderAdjustmentSementaraPage()" class="select-dropdown">
+        <option value="ALL">Semua Oreline_ID</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Shift:</span>
+      <select id="adj-temp-filter-shift" onchange="renderAdjustmentSementaraPage()" class="select-dropdown">
+        <option value="ALL">Semua Shift</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Hauler:</span>
+      <select id="adj-temp-filter-truck-type" onchange="renderAdjustmentSementaraPage()" class="select-dropdown">
+        <option value="ALL">Semua Hauler</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="grid-3 mt-4">
+    <div class="kpi-card">
+      <p class="kpi-label">Jumlah Baris</p>
+      <p id="adj-temp-kpi-rows" class="kpi-value">0</p>
+    </div>
+    <div class="kpi-card">
+      <p class="kpi-label">Total Load</p>
+      <p id="adj-temp-kpi-load" class="kpi-value">0</p>
+    </div>
+    <div class="kpi-card emerald-border">
+      <p class="kpi-label text-emerald">Total Tonnage (Sementara)</p>
+      <p id="adj-temp-kpi-ton" class="kpi-value text-emerald">0.00 T</p>
+    </div>
+  </div>
+
+  <div class="table-container mt-4">
+    <div class="table-responsive">
+      <table class="data-table text-xs">
+        <thead>
+          <tr>
+            <th class="p-2.5">Date</th>
+            <th class="p-2.5 text-center">Shift</th>
+            <th class="p-2.5 text-center">Project</th>
+            <th class="p-2.5">Oreline ID</th>
+            <th class="p-2.5">Type of Material (ToM)</th>
+            <th class="p-2.5">Hauler</th>
+            <th class="p-2.5 text-center">Load</th>
+            <th class="p-2.5 text-right">Tonnage</th>
+            <th class="p-2.5">Destination</th>
+            <th class="p-2.5 text-right">Adjust Tonnage</th>
+          </tr>
+        </thead>
+        <tbody id="adj-temp-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>

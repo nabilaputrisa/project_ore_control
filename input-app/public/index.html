@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Ore Control</title>
+<link rel="stylesheet" href="/css/style.css?v=13" />
+<script>
+/* Tema gelap/terang: tersimpan di localStorage "oc_theme" */
+(function(){var K="oc_theme",r=document.documentElement;
+function get(){try{return localStorage.getItem(K)}catch(e){return null}}
+function sys(){return window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}
+function apply(t){r.setAttribute("data-theme",t);var b=document.getElementById("themeBtn");
+ if(b){b.setAttribute("aria-label",t==="dark"?"Ganti ke tema terang":"Ganti ke tema gelap")}}
+apply(get()||sys());
+document.addEventListener("DOMContentLoaded",function(){apply(get()||sys());var b=document.getElementById("themeBtn");
+ if(b)b.onclick=function(){var n=r.getAttribute("data-theme")==="dark"?"light":"dark";try{localStorage.setItem(K,n)}catch(e){}apply(n)}});
+window.addEventListener("pageshow",function(){apply(get()||sys())});
+window.addEventListener("storage",function(e){if(e.key===K)apply(get()||sys())});
+})();
+</script>
+<script src="/js/auth.js?v=2"></script>
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <a class="brand" href="/"><div class="logo"><img src="/img/logo.png" alt="CPM" onerror="this.parentNode.classList.add('txt');this.replaceWith('CPM')"></div><div><b>PT. CITRA PALU MINERALS</b><small>ORE CONTROL MANAGEMENT SYSTEM</small></div></a>
+  <nav class="nav">
+    <a href="/" class="on">Beranda</a>
+    <a href="/input">Input Lapangan</a>
+    <a href="/stockpile">Input Stockpile</a>
+    <a href="/admin">Tambah Form</a>
+  </nav>
+  <div class="actions">
+    <a class="login" id="logoutBtn" href="/login" aria-label="Keluar"><span>Keluar</span></a>
+    <button class="theme-btn" id="themeBtn" type="button" aria-label="Ganti tema">
+      <svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </div>
+</div></header>
+<main>
+  <section class="hero">
+    <div class="hero-logo"><img src="/img/logo.png" alt="CPM" onerror="this.parentNode.classList.add('txt');this.replaceWith('CPM')"></div>
+    <h1>Aplikasi Ore Control</h1>
+    <div class="sub">PT. CITRA PALU MINERALS</div>
+    <p>Sistem manajemen &amp; input data ore control real-time: pengelolaan data pit lapangan serta pengawasan stockpile tambang emas.</p>
+  </section>
+  <div class="menu">
+    <a class="mcard" href="/input">
+      <div class="ic">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
+      </div>
+      <h3>Input Lapangan</h3>
+      <p>Form input lapangan : daftar oreline, material, destinasi, dan digger.</p>
+      <span>BUKA FORM LAPANGAN →</span>
+    </a>
+    <a class="mcard" href="/stockpile">
+      <div class="ic">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+      </div>
+      <h3>Input Stockpile</h3>
+      <p>Pencatatan retase masuk stockpile berdasarkan oreline aktif dari lapangan.</p>
+      <span>BUKA FORM STOCKPILE →</span>
+    </a>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Input Stockpile – Ore Control</title>
+  <link rel="stylesheet" href="/css/style.css?v=13" />
+
+  <script>
+    /* Tema gelap/terang: dipakai sama di semua halaman (tersimpan di localStorage "oc_theme") */
+    (function () {
+      const STORAGE_KEY = "oc_theme";
+      const root = document.documentElement;
+
+      function getSavedTheme() {
+        try {
+          return localStorage.getItem(STORAGE_KEY);
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function getSystemTheme() {
+        return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light";
+      }
+
+      function syncThemeButton(theme) {
+        const btn = document.getElementById("themeBtn");
+        if (!btn) return;
+        btn.setAttribute("aria-label", theme === "dark" ? "Ganti ke tema terang" : "Ganti ke tema gelap");
+      }
+
+      function applyTheme(theme) {
+        root.setAttribute("data-theme", theme);
+        syncThemeButton(theme);
+      }
+
+      applyTheme(getSavedTheme() || getSystemTheme());
+
+      document.addEventListener("DOMContentLoaded", function () {
+        applyTheme(getSavedTheme() || getSystemTheme());
+        const btn = document.getElementById("themeBtn");
+        if (!btn) return;
+
+        btn.onclick = function () {
+          const nextTheme = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          try {
+            localStorage.setItem(STORAGE_KEY, nextTheme);
+          } catch (err) {}
+          applyTheme(nextTheme);
+        };
+      });
+
+      window.addEventListener("pageshow", function () {
+        applyTheme(getSavedTheme() || getSystemTheme());
+      });
+
+      window.addEventListener("storage", function (e) {
+        if (e.key === STORAGE_KEY) {
+          applyTheme(getSavedTheme() || getSystemTheme());
+        }
+      });
+    })();
+  </script>
+  <script src="/js/auth.js?v=2"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-in">
+      <a class="brand" href="/">
+        <div class="logo">
+          <img src="/img/logo.png" alt="CPM" onerror="this.parentNode.classList.add('txt');this.replaceWith('CPM')">
+        </div>
+        <div>
+          <b>PT. CITRA PALU MINERALS</b>
+          <small>ORE CONTROL MANAGEMENT SYSTEM</small>
+        </div>
+      </a>
+      <nav class="nav">
+        <a href="/">Beranda</a>
+        <a href="/input">Input Lapangan</a>
+        <a href="/stockpile" class="on">Input Stockpile</a>
+        <a href="/admin">Tambah Form</a>
+      </nav>
+      <div class="actions">
+        <a class="login" id="logoutBtn" href="/login" aria-label="Keluar"><span>Keluar</span></a>
+        <button class="theme-btn" id="themeBtn" type="button" aria-label="Ganti tema">
+          <svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <h1>Ore Control – Input Stockpile</h1>
+    <div class="hint" id="qInfo"></div>
+
+    <!-- Bagian 1: Pilih Oreline dari Lapangan -->
+    <div class="card">
+      <h2>1. Pilih Oreline Aktif</h2>
+      <div class="col">
+        <div class="f">
+          <label for="sMonth">Bulan Oreline</label>
+          <select id="sMonth" aria-label="Pilih Bulan Oreline">
+            <option value="">-- Pilih Bulan --</option>
+          </select>
+        </div>
+        <div class="f">
+          <label for="sOreline">Oreline ID</label>
+          <select id="sOreline" aria-label="Pilih Oreline ID" disabled>
+            <option value="">-- Pilih Bulan Dulu --</option>
+          </select>
+          <span class="hint" id="spOlHint">Pilih bulan terlebih dahulu untuk memilih oreline.</span>
+        </div>
+      </div>
+      <div id="olInfo" class="hint"></div>
+    </div>
+
+    <!-- Bagian 2: Data Stockpile (View & Add seperti Input Lapangan) -->
+    <div class="card" id="entryCard" hidden>
+      <h2>2. Data Stockpile: <span id="entryOl"></span></h2>
+
+      <div class="tabs" id="spTabs">
+        <button type="button" id="tabView" class="pri">View</button>
+        <button type="button" id="tabAdd">Add</button>
+      </div>
+
+      <!-- VIEW: Related Data, Filter Tahun & Summary -->
+      <div id="viewPane">
+        <div class="err" id="spAdmMsg"></div>
+        <h3 class="subh">Related Data <span class="badge" id="spAdmCount">0</span></h3>
+        <div class="rel-filter">
+          <select id="spFilterYear" aria-label="Filter Tahun"></select>
+        </div>
+        <div class="tblwrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Shift</th>
+                <th>Time</th>
+                <th>Truck Type</th>
+                <th>Truck No</th>
+                <th>Material</th>
+                <th>Destination</th>
+                <th>Ore Checker</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="spAdmBody"></tbody>
+          </table>
+        </div>
+        <div class="hint" id="spAdmEmpty" hidden>Belum ada data stockpile untuk oreline ini.</div>
+
+        <h3 class="subh">Summary</h3>
+        <div class="tblwrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Shift</th>
+                <th>Truck Type</th>
+                <th class="num">Load</th>
+              </tr>
+            </thead>
+            <tbody id="spSumBody"></tbody>
+          </table>
+        </div>
+        <div class="hint" id="spSumEmpty" hidden>Belum ada data summary.</div>
+      </div>
+
+      <!-- ADD: Form Retase Stockpile -->
+      <div id="addPane">
+        <div class="grid" id="entForm">
+          <div class="f"><label for="eDate">Date</label><input type="date" id="eDate"></div>
+          <div class="f"><label for="eShift">Shift</label><select id="eShift"><option value="">Pilih...</option></select></div>
+          <div class="f"><label for="eTime">Time</label><input type="time" id="eTime"></div>
+          <div class="f"><label for="eTT">Truck Type</label><select id="eTT"></select></div>
+          <div class="f"><label for="eTN">Truck Number</label><select id="eTN"></select></div>
+          <div class="f"><label for="eMat">Material</label><select id="eMat"></select></div>
+          <div class="f"><label for="eDest">Destination</label><select id="eDest"></select></div>
+          <div class="f"><label for="eChecker">Ore Checker</label><select id="eChecker"><option value="">-- Kosongkan (Opsional) --</option></select></div>
+        </div>
+
+        <div class="hint" id="timeHint"></div>
+        <div class="err" id="entErr"></div>
+
+        <div class="bar">
+          <button type="button" id="entCancel" hidden>Batal</button>
+          <button type="button" class="pri" id="entBtn">Simpan Data Stockpile</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/config.js"></script>
+    <script src="/js/stockpile.js?v=7"></script>
+  </main>
+
+  <script>
+    /* Pesan sukses (diawali ✓) otomatis hijau; pesan gagal tetap merah. Tidak mengubah logic JS. */
+    (function () {
+      function syncStatusClass(el) {
+        el.classList.toggle("ok", /^\s*\u2713/.test(el.textContent));
+      }
+
+      document.querySelectorAll(".err").forEach(function (el) {
+        syncStatusClass(el);
+        new MutationObserver(function () {
+          syncStatusClass(el);
+        }).observe(el, {
+          childList: true,
+          characterData: true,
+          subtree: true
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

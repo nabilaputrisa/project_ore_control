@@ -1,0 +1,96 @@
+<!-- TAHAP 4C: SUMMARY ADJUSTMENT BULANAN (PER ORELINE_ID & DESTINATION) -->
+<section id="page-adjustment-summary" class="page-section hidden">
+  <div class="flex-between">
+    <div>
+      <div class="section-tag">Tahap 4C • Rekap Bulanan per Oreline_ID &amp; Destination</div>
+      <h2 class="section-title">Summary Adjustment</h2>
+    </div>
+    <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+      <button type="button" onclick="switchPage('adjustment-final')" class="btn-outline text-xs">
+        <span>&larr; Ke Adjustment Final</span>
+      </button>
+      <button type="button" onclick="switchPage('ore-inventory')" class="btn-primary text-xs">
+        <span>Ke Ore Inventory &rarr;</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="flex-between mt-4">
+    <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+      <div class="filter-box">
+        <span class="text-xs text-muted">Tahun:</span>
+        <select id="adj-sum-filter-year" onchange="renderAdjustmentSummaryPage()" class="select-dropdown">
+          <option value="ALL">Semua Tahun</option>
+        </select>
+      </div>
+      <div class="filter-box">
+        <span class="text-xs text-muted">Bulan:</span>
+        <select id="adj-sum-filter-month" onchange="renderAdjustmentSummaryPage()" class="select-dropdown">
+          <option value="ALL">Semua Bulan</option>
+        </select>
+      </div>
+      <div class="filter-box">
+        <span class="text-xs text-muted">Kategori:</span>
+        <select id="adj-sum-filter-cat" onchange="renderAdjustmentSummaryPage()" class="select-dropdown">
+          <option value="ALL">Semua Kategori</option>
+          <option value="ROMPAD">ROMPAD</option>
+          <option value="LGSP">LGSP</option>
+          <option value="RIM">RIM</option>
+        </select>
+      </div>
+      <div class="filter-box">
+        <span class="text-xs text-muted">Project:</span>
+        <select id="adj-sum-filter-project" onchange="renderAdjustmentSummaryPage()" class="select-dropdown">
+          <option value="ALL">Semua Project</option>
+        </select>
+      </div>
+      <div class="filter-box">
+        <span class="text-xs text-muted">Destination:</span>
+        <select id="adj-sum-filter-dest" onchange="renderAdjustmentSummaryPage()" class="select-dropdown">
+          <option value="ALL">Semua Destination</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="search-box">
+      <input type="text" id="adj-sum-search" oninput="renderAdjustmentSummaryPage()" placeholder="Cari Oreline_ID, Destinasi..." class="search-input">
+      <svg class="icon-svg search-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+    </div>
+  </div>
+
+  <div class="grid-3 mt-4">
+    <div class="kpi-card">
+      <p class="kpi-label">Baris Summary / Total Load</p>
+      <p id="adj-sum-kpi-rows" class="kpi-value">0 / 0</p>
+    </div>
+    <div class="kpi-card">
+      <p class="kpi-label">Total Tonnage Sementara</p>
+      <p id="adj-sum-kpi-temp" class="kpi-value">0.00 T</p>
+    </div>
+    <div class="kpi-card emerald-border">
+      <p class="kpi-label text-emerald">Total Final Tonnage</p>
+      <p id="adj-sum-kpi-final" class="kpi-value text-emerald">0.00 T</p>
+    </div>
+  </div>
+
+  <div class="table-container mt-4">
+    <div class="table-responsive">
+      <table class="data-table text-xs">
+        <thead>
+          <tr>
+            <th class="p-2.5">Bulan</th>
+            <th class="p-2.5 text-center">Kategori</th>
+            <th class="p-2.5 text-center">Project</th>
+            <th class="p-2.5">Oreline ID</th>
+            <th class="p-2.5">Destination</th>
+            <th class="p-2.5 text-center">Total Load</th>
+            <th class="p-2.5 text-right">Tonnage Sementara</th>
+            <th class="p-2.5 text-right">Adjust Tonnage</th>
+            <th class="p-2.5 text-right">Final Tonnage</th>
+          </tr>
+        </thead>
+        <tbody id="adj-sum-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>

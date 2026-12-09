@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Input Lapangan – Ore Control</title>
+  <link rel="stylesheet" href="/css/style.css?v=13" />
+
+  <script>
+    /* Tema gelap/terang: dipakai sama di semua halaman (tersimpan di localStorage "oc_theme") */
+    (function () {
+      var K = "oc_theme", r = document.documentElement;
+      function get() {
+        try { return localStorage.getItem(K) } catch (e) { return null }
+      }
+      function sys() {
+        return window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+      }
+      function apply(t) {
+        r.setAttribute("data-theme", t);
+        var b = document.getElementById("themeBtn");
+        if (b) {
+          b.setAttribute("aria-label", t === "dark" ? "Ganti ke tema terang" : "Ganti ke tema gelap");
+        }
+      }
+      apply(get() || sys());
+      document.addEventListener("DOMContentLoaded", function () {
+        apply(get() || sys());
+        var b = document.getElementById("themeBtn");
+        if (b) b.onclick = function () {
+          var n = r.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          try { localStorage.setItem(K, n) } catch (e) { }
+          apply(n);
+        };
+      });
+      window.addEventListener("pageshow", function () { apply(get() || sys()) });
+      window.addEventListener("storage", function (e) { if (e.key === K) apply(get() || sys()) });
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-in">
+      <a class="brand" href="/">
+        <div class="logo">
+          <img src="/img/logo.png" alt="CPM" onerror="this.parentNode.classList.add('txt');this.replaceWith('CPM')">
+        </div>
+        <div>
+          <b>PT. CITRA PALU MINERALS</b>
+          <small>ORE CONTROL MANAGEMENT SYSTEM</small>
+        </div>
+      </a>
+      <nav class="nav">
+        <a href="/">Beranda</a>
+        <a href="/input" class="on">Input Lapangan</a>
+        <a href="/stockpile">Input Stockpile</a>
+        <a href="/admin">Tambah Form</a>
+      </nav>
+      <div class="actions">
+        <a class="login" id="logoutBtn" href="/login" aria-label="Keluar"><span>Keluar</span></a>
+        <button class="theme-btn" id="themeBtn" type="button" aria-label="Ganti tema">
+          <svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <h1>Ore Control – Input Lapangan</h1>
+    <div class="hint" id="qInfo"></div>
+
+    <section id="v1">
+      <div class="card">
+        <h2 id="regTitle">1. Daftarkan Oreline/Heading Name</h2>
+        <div class="col" id="regForm">
+          <div class="f"><label for="rLoc">Location <span class="req">*</span></label><select id="rLoc"></select></div>
+          <div class="f"><label for="rPit">Pit Code <span class="req">*</span></label><select id="rPit"></select></div>
+          <div class="f"><label for="rInt">Int Pit <span class="req">*</span></label><select id="rInt"></select></div>
+          <div class="f"><label for="rEl">Elevation <span class="req">*</span></label><input id="rEl" list="elList" inputmode="numeric" placeholder="Ketik atau pilih"><datalist id="elList"></datalist></div>
+          <div class="f"><label id="rNoLbl" for="rNo">No Oreline (1-50) <span class="req">*</span></label><select id="rNo"></select></div>
+          <div class="f"><label for="rMo">Month <span class="req">*</span></label><select id="rMo"></select></div>
+          <div class="f">
+            <label for="rHeading">Heading Name <span class="req">*</span></label>
+            <div class="hd-wrap">
+              <span class="hd-pfx" id="rHeadingPfx">PRR-</span>
+              <input id="rHeading" placeholder="DCN-080-_OD-102-__W">
+            </div>
+          </div>
+          <div class="f"><label for="rSrc">Source (opsional)</label><input id="rSrc"></div>
+          <div class="f"><label for="rSp">Ore Spotter (opsional)</label><select id="rSp"><option value="">-- Kosongkan (Opsional) --</option></select></div>
+          <div class="f"><label for="rOreline">Oreline/Heading Name <span class="req">*</span></label><input id="rOreline" readonly placeholder="Otomatis terisi"></div>
+        </div>
+        <div class="err" id="regErr"></div>
+        <div class="bar">
+          <button id="regCancel">Cancel</button>
+          <button class="pri" id="regBtn">Save</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. Pilih Oreline</h2>
+        <div class="err" id="olMsg"></div>
+        <div class="ol-pick">
+          <select id="selOlMonth" aria-label="Pilih Bulan Oreline"></select>
+        </div>
+        <div class="hint" id="olEmpty" hidden></div>
+        <div class="ol-list-wrap" id="olList"></div>
+      </div>
+
+      <div class="card" id="entryCard" hidden>
+        <h2>3. Data Oreline: <span id="entryOl"></span></h2>
+        <div class="hint" id="olInfo"></div>
+        <div class="tabs">
+          <button type="button" id="tabView" class="pri">View</button>
+          <button type="button" id="tabAdd">Add</button>
+        </div>
+
+        <!-- VIEW: daftar data + summary -->
+        <div id="viewPane">
+          <h3 class="subh">Related Data <span class="badge" id="relCount">0</span></h3>
+          <div class="rel-filter">
+            <select id="fYear" aria-label="Filter Tahun"></select>
+          </div>
+          <div class="err" id="relMsg"></div>
+          <div class="tblwrap">
+            <table class="tbl" id="relTbl">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Shift</th>
+                  <th>Time</th>
+                  <th>Late</th>
+                  <th>Oreline</th>
+                  <th>Truck Type</th>
+                  <th>Truck No</th>
+                  <th>Material</th>
+                  <th>Destination</th>
+                  <th>Digger</th>
+                  <th>Operator</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="relBody"></tbody>
+            </table>
+          </div>
+          <div class="hint" id="relEmpty" hidden></div>
+
+          <h3 class="subh">Summary <span class="hint" id="sumPeriod" style="font-weight:400"></span></h3>
+          <div class="tblwrap">
+            <table class="tbl" id="sumTbl">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Shift</th>
+                  <th>Truck Type</th>
+                  <th class="num">Load</th>
+                </tr>
+              </thead>
+              <tbody id="sumBody"></tbody>
+            </table>
+          </div>
+          <div class="hint" id="sumEmpty" hidden></div>
+        </div>
+
+        <!-- ADD: form input retase -->
+        <div id="addPane" hidden>
+          <div class="grid" id="entForm">
+            <div class="f"><label for="eDate">Date</label><input type="date" id="eDate"></div>
+            <div class="f"><label for="eShift">Shift</label><select id="eShift" disabled><option value="DS">DS</option><option value="NS">NS</option></select></div>
+            <div class="f"><label for="eTime">Time</label><input type="time" id="eTime"></div>
+            <div class="f"><label for="eTT">Truck Type</label><select id="eTT"></select></div>
+            <div class="f"><label for="eTN">Truck Number</label><select id="eTN"></select></div>
+            <div class="f"><label for="eMat">Material</label><select id="eMat"></select></div>
+            <div class="f"><label for="eDest">Destination</label><select id="eDest"></select></div>
+            <div class="f"><label for="eDig">Digger (opsional)</label><select id="eDig"></select></div>
+            <div class="f"><label for="eOp">Operator (opsional)</label><select id="eOp"><option value="">-- Kosongkan (Opsional) --</option></select></div>
+          </div>
+          <div class="hint" id="timeHint"></div>
+          <div class="err" id="entErr"></div>
+          <div class="bar">
+            <button type="button" id="entCancel" hidden>Batal</button>
+            <button type="button" class="pri" id="entBtn">Simpan</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TEMPLATE BARIS ORELINE -->
+    <template id="olRowTpl">
+      <div class="ol-row">
+        <div class="ol-main">
+          <b class="ol-name"></b>
+          <small class="ol-loc"></small>
+        </div>
+        <div class="ol-act">
+          <button type="button" class="ic del" data-act="del" title="Hapus" aria-label="Hapus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>
+          <button type="button" class="ic" data-act="edit" title="Edit" aria-label="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+        </div>
+      </div>
+    </template>
+
+    <!-- TEMPLATE BARIS RELATED DATA -->
+    <template id="relRowTpl">
+      <tr>
+        <td class="c-date"></td>
+        <td class="c-shift"></td>
+        <td class="c-time"></td>
+        <td class="c-late-wrap" style="text-align:center"><input type="checkbox" class="late-chk" onclick="return false" aria-label="Late entry"></td>
+        <td class="c-ol"></td>
+        <td class="c-tt"></td>
+        <td class="c-tn"></td>
+        <td class="c-mat"></td>
+        <td class="c-dest"></td>
+        <td class="c-dig"></td>
+        <td class="c-op"></td>
+        <td class="c-act"><button type="button" class="ic" data-edit="" title="Edit" aria-label="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></button></td>
+      </tr>
+    </template>
+
+    <!-- TEMPLATE BARIS SUMMARY -->
+    <template id="sumRowTpl">
+      <tr>
+        <td class="s-date"></td>
+        <td class="s-shift"></td>
+        <td class="s-tt"></td>
+        <td class="s-load num"></td>
+      </tr>
+    </template>
+
+    <template id="sumSubTpl">
+      <tr class="sub">
+        <td class="s-sub-lbl" colspan="3"></td>
+        <td class="s-sub-val num"></td>
+      </tr>
+    </template>
+
+    <template id="sumTotTpl">
+      <tr class="tot">
+        <td colspan="3">TOTAL</td>
+        <td class="s-tot-val num"></td>
+      </tr>
+    </template>
+
+    <!-- MODAL KONFIRMASI HAPUS ORELINE -->
+    <div class="mdl" id="delModal" hidden>
+      <div class="card mdl-card" role="dialog" aria-modal="true" aria-labelledby="delH">
+        <h3 id="delH">Hapus oreline?</h3>
+        <p id="delName"></p>
+        <p id="delLoc"></p>
+        <p id="delCnt"></p>
+        <div class="err" id="delErr"></div>
+        <div class="bar">
+          <button type="button" id="delNo">Batal</button>
+          <button type="button" class="danger" id="delYes">Ya, hapus</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/config.js"></script>
+    <script src="/js/input.js?v=8"></script>
+    <script src="/js/auth.js?v=2"></script>
+  </main>
+
+  <script>
+    /* Pesan sukses (diawali ✓) otomatis hijau; pesan gagal tetap merah. Tidak mengubah logic JS. */
+    (function () {
+      function mark(e) { e.classList.toggle("ok", /^\s*\u2713/.test(e.textContent)) }
+      document.querySelectorAll(".err").forEach(function (e) {
+        mark(e);
+        new MutationObserver(function () { mark(e) }).observe(e, { childList: true, characterData: true, subtree: true });
+      });
+    })();
+  </script>
+</body>
+</html>

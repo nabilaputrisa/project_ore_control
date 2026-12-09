@@ -1,0 +1,220 @@
+<!-- TAHAP 4B: ADJUSTMENT FINAL -->
+<section id="page-adjustment-final" class="page-section hidden">
+  <div class="flex-between">
+    <div>
+      <div class="section-tag">Tahap 4B • Perhitungan Akhir (Timbangan &amp; Survey Mingguan)</div>
+      <h2 class="section-title">Adjustment Final</h2>
+      <p id="adj-final-desc" class="section-desc">ROMPAD: Total Netto Timbangan / 1000 &times; (1 &minus; MC%) per (Date, Shift, Hauler) lalu dikurangi Tonnage Sementara per baris.</p>
+    </div>
+    <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+      <button type="button" onclick="switchPage('adjustment')" class="btn-outline">
+        <span>&larr; Ringkasan Adjustment</span>
+      </button>
+      <button type="button" onclick="switchPage('adjustment-sementara')" class="btn-outline text-xs">
+        <span>&larr; Ke Adjustment Sementara</span>
+      </button>
+      <button type="button" onclick="switchPage('adjustment-summary')" class="btn-outline text-xs">
+        <span>Summary Bulanan &rarr;</span>
+      </button>
+      <button type="button" onclick="switchPage('ore-inventory')" class="btn-primary text-xs">
+        <span>Ke Ore Inventory &rarr;</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="flex-between mt-4">
+    <div class="tab-group">
+      <button type="button" onclick="switchAdjFinalTab('rompad')" id="adj-final-tab-rompad" class="raw-tab-btn active">
+        <span>ROMPAD</span>
+        <span id="cnt-adj-final-rompad" class="tab-badge">0</span>
+      </button>
+      <button type="button" onclick="switchAdjFinalTab('lgsp')" id="adj-final-tab-lgsp" class="raw-tab-btn">
+        <span>LGSP</span>
+        <span id="cnt-adj-final-lgsp" class="tab-badge">0</span>
+      </button>
+      <button type="button" onclick="switchAdjFinalTab('rim')" id="adj-final-tab-rim" class="raw-tab-btn">
+        <span>RIM</span>
+        <span id="cnt-adj-final-rim" class="tab-badge">0</span>
+      </button>
+    </div>
+
+    <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+      <div id="adj-final-mc-box" class="filter-box">
+        <label for="adj-final-mc" class="text-xs text-muted">Moisture Content (MC %):</label>
+        <input type="number" id="adj-final-mc" value="4" min="0" max="100" step="0.1" oninput="onAdjFinalMcInput()" class="date-input-filter" style="width:58px;text-align:right;">
+        <span id="adj-final-mc-factor" class="text-xs font-mono text-emerald">(&times; 0.9600)</span>
+      </div>
+
+      <div class="search-box">
+        <input type="text" id="adj-final-search" oninput="renderAdjustmentFinalPage()" placeholder="Cari Oreline_ID, ToM, Hauler, Dest..." class="search-input">
+        <svg class="icon-svg search-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3 Sub-Tab Project untuk Adjustment Final ROMPAD: RR, HR, UG -->
+  <div id="adj-final-proj-tabs" class="flex items-center gap-2 mt-3" style="flex-wrap:wrap;">
+    <div class="tab-group">
+      <button type="button" onclick="switchAdjFinalProject('RR')" id="adj-final-proj-rr" class="raw-tab-btn active">
+        <span>RR (River Reef)</span>
+        <span id="cnt-adj-final-rr" class="tab-badge">0</span>
+      </button>
+      <button type="button" onclick="switchAdjFinalProject('HR')" id="adj-final-proj-hr" class="raw-tab-btn">
+        <span>HR (Hill Reef)</span>
+        <span id="cnt-adj-final-hr" class="tab-badge">0</span>
+      </button>
+      <button type="button" onclick="switchAdjFinalProject('RR UG')" id="adj-final-proj-ug" class="raw-tab-btn">
+        <span>UG (DT UG)</span>
+        <span id="cnt-adj-final-ug" class="tab-badge">0</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Cabang khusus UG (Adjustment Final): ORE BLAST vs MUD -->
+  <div id="adj-final-ug-sub-tabs" class="flex items-center gap-2 mt-2 hidden" style="flex-wrap:wrap;">
+    <div class="tab-group">
+      <button type="button" onclick="switchAdjFinalUgSub('ORE')" id="adj-final-ug-ore" class="raw-tab-btn active">
+        <span>UG ORE BLAST</span>
+        <span id="cnt-adj-final-ug-ore" class="tab-badge">0</span>
+      </button>
+      <button type="button" onclick="switchAdjFinalUgSub('MUD')" id="adj-final-ug-mud" class="raw-tab-btn">
+        <span>UG MUD</span>
+        <span id="cnt-adj-final-ug-mud" class="tab-badge">0</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Panel Input Survey Periode LGSP (Gabungan) & RIM (Rentang Tanggal Custom) -->
+  <div id="adj-final-lgsp-panel" class="card-box emerald-border p-4 mt-4 hidden">
+    <div class="flex-between">
+      <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+        <h3 id="adj-lgsp-panel-title" class="card-title">Survey Periode LGSP (Rentang Tanggal Custom)</h3>
+        <span id="adj-lgsp-status-badge" class="badge-dest">Periode Baru</span>
+      </div>
+      <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+        <div class="filter-box">
+          <span class="text-xs text-muted">Periode Tersimpan:</span>
+          <select id="adj-lgsp-period-select" onchange="onLgspSavedPeriodChange()" class="select-dropdown"></select>
+        </div>
+        <label class="filter-box text-xs" style="cursor:pointer;">
+          <input type="checkbox" id="adj-lgsp-filter-period" checked onchange="renderAdjustmentFinalPage()">
+          <span>Filter tabel sesuai rentang ini</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="lgsp-date-range-row mt-4">
+      <div class="survey-field">
+        <label for="adj-lgsp-date-from" class="survey-label">Dari Tanggal</label>
+        <input type="date" id="adj-lgsp-date-from" onchange="onLgspDateRangeChange()" class="survey-input font-mono">
+      </div>
+      <div class="survey-field">
+        <label for="adj-lgsp-date-to" class="survey-label">Sampai Tanggal</label>
+        <input type="date" id="adj-lgsp-date-to" onchange="onLgspDateRangeChange()" class="survey-input font-mono">
+      </div>
+      <div class="survey-field" style="justify-content:flex-end;">
+        <div id="adj-lgsp-range-info" class="text-xs text-muted" style="padding:8px 0;">Pilih rentang tanggal awal dan akhir perhitungan survey.</div>
+      </div>
+    </div>
+
+    <div class="lgsp-survey-grid mt-3">
+      <div class="survey-field">
+        <label for="adj-lgsp-volume" class="survey-label">Volume Survey</label>
+        <input type="number" id="adj-lgsp-volume" step="any" min="0" placeholder="cth: 6000" oninput="onLgspSurveyInputChange()" class="survey-input font-mono">
+      </div>
+      <div class="survey-field">
+        <label for="adj-lgsp-density" class="survey-label">Density</label>
+        <input type="number" id="adj-lgsp-density" step="any" min="0" placeholder="cth: 2.5" oninput="onLgspSurveyInputChange()" class="survey-input font-mono">
+      </div>
+      <div class="survey-field">
+        <label for="adj-lgsp-prev-stock" class="survey-label">Stock Tonase Sebelumnya</label>
+        <input type="number" id="adj-lgsp-prev-stock" step="any" min="0" placeholder="cth: 10000" oninput="onLgspSurveyInputChange()" class="survey-input font-mono">
+        <div id="adj-lgsp-prev-hint" class="text-xs text-muted mt-1"></div>
+      </div>
+      <div class="survey-summary-box">
+        <div class="survey-summary-row">
+          <span class="text-xs text-muted">Tonase Survey (Vol &times; Den)</span>
+          <span id="adj-lgsp-calc-survey" class="font-mono font-bold">-</span>
+        </div>
+        <div class="survey-summary-row">
+          <span class="text-xs text-muted">Selisih (Survey &minus; Stock Lalu)</span>
+          <span id="adj-lgsp-calc-diff" class="font-mono font-bold text-emerald">-</span>
+        </div>
+        <div class="survey-summary-row">
+          <span class="text-xs text-muted">Total Tonase Sementara Periode</span>
+          <span id="adj-lgsp-calc-temp" class="font-mono font-semibold">-</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex-between mt-4">
+      <span id="adj-lgsp-save-msg" class="text-xs text-muted">Rumus: Final = Tonase Sementara &times; Selisih / Total Tonase Sementara Periode &bull; Adjust = Final &minus; Tonase Sementara</span>
+      <div class="flex items-center gap-2">
+        <button type="button" id="adj-lgsp-delete-btn" onclick="deleteLgspWeeklySurvey()" class="btn-outline text-xs text-red hidden">Hapus Survey</button>
+        <button type="button" id="adj-lgsp-save-btn" onclick="saveLgspWeeklySurvey()" class="btn-primary text-xs">Simpan Survey ke Database</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="flex items-center gap-2 mt-4" style="flex-wrap:wrap;">
+    <div class="filter-box">
+      <span class="text-xs text-muted">Tahun:</span>
+      <select id="adj-final-filter-year" onchange="onYearMonthFilterChange('adj-final-filter', renderAdjustmentFinalPage)" class="select-dropdown">
+        <option value="ALL">Semua Tahun</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Bulan:</span>
+      <select id="adj-final-filter-month" onchange="onYearMonthFilterChange('adj-final-filter', renderAdjustmentFinalPage)" class="select-dropdown">
+        <option value="ALL">Semua Bulan</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Tanggal:</span>
+      <input type="date" id="adj-final-filter-date" onchange="onDatePickerFilterChange('adj-final-filter', renderAdjustmentFinalPage)" class="date-input-filter" title="Pilih tanggal spesifik">
+      <button type="button" id="adj-final-filter-date-clear" onclick="clearDatePickerFilter('adj-final-filter', renderAdjustmentFinalPage)" class="filter-clear-btn hidden" title="Tampilkan semua tanggal">&times;</button>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Oreline_ID:</span>
+      <select id="adj-final-filter-oreline" onchange="renderAdjustmentFinalPage()" class="select-dropdown">
+        <option value="ALL">Semua Oreline_ID</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Shift:</span>
+      <select id="adj-final-filter-shift" onchange="renderAdjustmentFinalPage()" class="select-dropdown">
+        <option value="ALL">Semua Shift</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Hauler:</span>
+      <select id="adj-final-filter-truck-type" onchange="renderAdjustmentFinalPage()" class="select-dropdown">
+        <option value="ALL">Semua Hauler</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="grid-3 mt-4">
+    <div class="kpi-card">
+      <p class="kpi-label">Baris / Total Load</p>
+      <p id="adj-final-kpi-load" class="kpi-value">0 / 0</p>
+    </div>
+    <div class="kpi-card">
+      <p id="adj-final-kpi-wmt-label" class="kpi-label">Netto Timbangan (WMT)</p>
+      <p id="adj-final-kpi-wmt" class="kpi-value">0.00 T</p>
+    </div>
+    <div class="kpi-card emerald-border">
+      <p id="adj-final-kpi-dmt-label" class="kpi-label text-emerald">Total DMT Grup (Unik)</p>
+      <p id="adj-final-kpi-dmt" class="kpi-value text-emerald">0.00 T</p>
+    </div>
+  </div>
+
+  <div class="table-container mt-4">
+    <div class="table-responsive">
+      <table class="data-table text-xs">
+        <thead id="adj-final-thead"></thead>
+        <tbody id="adj-final-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>

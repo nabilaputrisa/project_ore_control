@@ -1,0 +1,74 @@
+<!-- TAHAP 4: RINGKASAN ADJUSTMENT -->
+<section id="page-adjustment" class="page-section hidden">
+  <div class="flex-between">
+    <div>
+      <div class="section-tag">Tahap 4 • Perhitungan Tonase (ROMPAD vs LGSP / RIM)</div>
+      <h2 class="section-title">Adjustment (Sementara &amp; Final)</h2>
+      <p class="section-desc">Sumber data dari hasil validasi MATCH, digabung 1 baris per Date, Shift, Project, Oreline ID, ToM, Hauler, &amp; Destination.</p>
+    </div>
+    <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+      <button type="button" onclick="switchPage('adjustment-sementara')" class="btn-outline">
+        <span>4A. Adjustment Sementara</span>
+      </button>
+      <button type="button" onclick="switchPage('adjustment-final')" class="btn-outline">
+        <span>4B. Adjustment Final</span>
+      </button>
+      <button type="button" onclick="switchPage('adjustment-summary')" class="btn-primary">
+        <span>4C. Summary Adjustment &rarr;</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="grid-3 mt-4">
+    <div class="card-box orange-border p-5">
+      <span class="badge-dest">TAHAP 4A • BUFFER OREMINED INPUT</span>
+      <h3 class="card-title mt-2">Adjustment Sementara (Load &times; Truck Factor)</h3>
+      <p class="section-desc mt-1">Dipisah ROMPAD dan LGSP/RIM. Kolom Tonnage = Load &times; Truck Factor, sedangkan Adjust Tonnage dikosongkan untuk tahap final.</p>
+      <div class="flex-between mt-4">
+        <div class="flex items-center gap-4">
+          <div>
+            <div class="kpi-label">ROMPAD</div>
+            <div id="adj-sum-temp-rompad" class="kpi-value">0</div>
+          </div>
+          <div>
+            <div class="kpi-label">LGSP / RIM</div>
+            <div id="adj-sum-temp-lgsp" class="kpi-value text-emerald">0</div>
+          </div>
+        </div>
+        <button type="button" onclick="switchPage('adjustment-sementara')" class="btn-outline text-xs">Buka 4A &rarr;</button>
+      </div>
+    </div>
+
+    <div class="card-box emerald-border p-5">
+      <span class="badge-dest-emerald">TAHAP 4B • TIMBANGAN &amp; SURVEY PERIODE</span>
+      <h3 class="card-title mt-2">Adjustment Final (ROMPAD, LGSP &amp; RIM)</h3>
+      <p class="section-desc mt-1">Digabung 1 baris per Date, Shift, Project, Oreline ID, ToM, Hauler, &amp; Destination. ROMPAD memakai DMT Timbangan &amp; MC%; LGSP/RIM memakai survey rentang tanggal custom.</p>
+      <div class="flex-between mt-4">
+        <div class="flex items-center gap-4">
+          <div>
+            <div class="kpi-label">ROMPAD</div>
+            <div id="adj-sum-final-rompad" class="kpi-value">0</div>
+          </div>
+          <div>
+            <div class="kpi-label">LGSP / RIM</div>
+            <div id="adj-sum-final-lgsp" class="kpi-value text-emerald">0</div>
+          </div>
+        </div>
+        <button type="button" onclick="switchPage('adjustment-final')" class="btn-outline text-xs">Buka 4B &rarr;</button>
+      </div>
+    </div>
+
+    <div class="card-box orange-border p-5">
+      <span class="badge-dest">TAHAP 4C • REKAP BULANAN PER ORELINE</span>
+      <h3 class="card-title mt-2">Summary Adjustment (Per Bulan, Oreline &amp; Destinasi)</h3>
+      <p class="section-desc mt-1">Menggabungkan semua baris Adjustment Final dalam 1 bulan menjadi 1 baris per (Oreline_ID &amp; Destination) sebagai bahan perhitungan Ore Inventory.</p>
+      <div class="flex-between mt-4">
+        <div>
+          <div class="kpi-label">Total Baris Summary</div>
+          <div id="adj-sum-summary-count" class="kpi-value text-orange">0</div>
+        </div>
+        <button type="button" onclick="switchPage('adjustment-summary')" class="btn-primary text-xs">Buka Summary &rarr;</button>
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ore Control — Pengolahan &amp; Validasi Data</title>
+  <!-- [UPDATE] Versi stylesheet dinaikkan ke v=3 (Corporate Operational UI) -->
+  <link rel="stylesheet" href="style.css?v=6">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<!-- [UPDATE] Default tampilan diubah ke light-mode agar selaras dengan input-app -->
+<body class="light-mode">
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- MODAL SIDE-BY-SIDE KOREKSI MISMATCH -->
+  <div id="correction-modal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="modal-title-wrapper">
+          <div class="modal-icon-box">
+            <svg class="icon-svg" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+          </div>
+          <div>
+            <h3 id="modal-title" class="modal-title-text">Koreksi Mismatch Parameter</h3>
+            <p id="modal-subtitle" class="modal-subtitle-text">Selaraskan parameter acuan agar status berubah menjadi Tervalidasi (Match)</p>
+          </div>
+        </div>
+        <button onclick="closeCorrectionModal()" class="modal-close-btn">
+          <svg class="icon-svg" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div id="modal-body" class="modal-body-content"></div>
+
+      <div class="modal-footer">
+        <button id="modal-autofix-btn" type="button" class="btn-secondary">
+          Samakan Otomatis ke Data Acuan
+        </button>
+        <div class="modal-footer-actions">
+          <button onclick="closeCorrectionModal()" class="btn-outline">Batal</button>
+          <button id="modal-save-btn" class="btn-primary">
+            Simpan &amp; Validasi Ulang
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP HEADER (Sticky) -->
+  <header class="sticky-header">
+    <div class="header-container">
+      <div class="header-left">
+        <button id="mobile-menu-btn" onclick="toggleSidebar()" class="mobile-menu-btn">
+          <svg class="icon-svg" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <!-- [UPDATE] Logo header memakai logo asli perusahaan (img/logo.png) menggantikan ikon kubus gradien -->
+        <div class="brand-wrapper">
+          <div class="brand-logo">
+            <img src="img/logo.png" alt="Logo PT. Citra Palu Minerals" onerror="this.style.display='none'">
+          </div>
+          <div>
+            <h1 class="brand-title">Ore Control — Pengolahan Data</h1>
+            <p class="brand-subtitle">PT. Citra Palu Minerals</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <button onclick="toggleTheme()" title="Ganti Tema Dark / Light" class="theme-toggle-btn">
+          <svg id="icon-sun" class="icon-svg text-orange" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg id="icon-moon" class="icon-svg hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WRAPPER -->
+  <div class="main-wrapper">
+    <div id="sidebar-backdrop" onclick="toggleSidebar()" class="sidebar-backdrop hidden"></div>
+
+    <!-- SIDEBAR NAVIGATION -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-content">
+        <div class="sidebar-heading">Alur Proses Data</div>
+
+        <button onclick="switchPage('data')" id="nav-data" class="nav-item active">
+          <div class="nav-item-left">
+            <span class="nav-number">1</span>
+            <span>Data Mentah</span>
+          </div>
+          <span id="badge-data-count" class="badge">0</span>
+        </button>
+
+        <button onclick="switchPage('validasi-1')" id="nav-validasi-1" class="nav-item">
+          <div class="nav-item-left">
+            <span class="nav-number">2</span>
+            <span>Validasi Tahap 1</span>
+          </div>
+          <span id="badge-v1-mismatch" class="badge-red">0</span>
+        </button>
+
+        <button onclick="switchPage('validasi-2')" id="nav-validasi-2" class="nav-item">
+          <div class="nav-item-left">
+            <span class="nav-number">3</span>
+            <span>Validasi Tahap 2</span>
+          </div>
+          <span id="badge-v2-mismatch" class="badge-amber">0</span>
+        </button>
+
+        <div class="nav-sub-group">
+          <button onclick="switchPage('rompad')" id="nav-rompad" class="nav-item nav-sub-item">
+            <div class="nav-item-left">
+              <span class="nav-number">3A</span>
+              <span>Halaman ROMPAD</span>
+            </div>
+            <span id="badge-rompad-count" class="badge">0</span>
+          </button>
+
+          <button onclick="switchPage('lgsp')" id="nav-lgsp" class="nav-item nav-sub-item">
+            <div class="nav-item-left">
+              <span class="nav-number">3B</span>
+              <span>Halaman LGSP / RIM</span>
+            </div>
+            <span id="badge-lgsp-count" class="badge">0</span>
+          </button>
+        </div>
+
+        <button onclick="switchPage('adjustment')" id="nav-adjustment" class="nav-item">
+          <div class="nav-item-left">
+            <span class="nav-number">4</span>
+            <span>Adjustment</span>
+          </div>
+          <span id="badge-adj-count" class="badge">0</span>
+        </button>
+
+        <div class="nav-sub-group">
+          <button onclick="switchPage('adjustment-sementara')" id="nav-adjustment-sementara" class="nav-item nav-sub-item">
+            <div class="nav-item-left">
+              <span class="nav-number">4A</span>
+              <span>Adjustment Sementara</span>
+            </div>
+            <span id="badge-adj-temp-count" class="badge">0</span>
+          </button>
+
+          <button onclick="switchPage('adjustment-final')" id="nav-adjustment-final" class="nav-item nav-sub-item">
+            <div class="nav-item-left">
+              <span class="nav-number">4B</span>
+              <span>Adjustment Final</span>
+            </div>
+            <span id="badge-adj-final-count" class="badge">0</span>
+          </button>
+
+          <button onclick="switchPage('adjustment-summary')" id="nav-adjustment-summary" class="nav-item nav-sub-item">
+            <div class="nav-item-left">
+              <span class="nav-number">4C</span>
+              <span>Summary Adjustment</span>
+            </div>
+            <span id="badge-adj-summary-count" class="badge">0</span>
+          </button>
+        </div>
+
+        <button onclick="switchPage('ore-inventory')" id="nav-ore-inventory" class="nav-item">
+          <div class="nav-item-left">
+            <span class="nav-number">5</span>
+            <span>Ore Inventory</span>
+          </div>
+          <span id="badge-ore-inv-count" class="badge">0</span>
+        </button>
+
+        <button onclick="switchPage('orefeed')" id="nav-orefeed" class="nav-item">
+          <div class="nav-item-left">
+            <span class="nav-number">6</span>
+            <span>Orefeed &amp; Rehandling</span>
+          </div>
+        </button>
+
+        <button onclick="switchPage('rekonsiliasi')" id="nav-rekonsiliasi" class="nav-item">
+          <div class="nav-item-left">
+            <span class="nav-number">7</span>
+            <span>Rekonsiliasi</span>
+          </div>
+        </button>
+
+        <div class="sidebar-heading mt-4">Output &amp; Visualisasi</div>
+
+        <button onclick="switchPage('dashboard')" id="nav-dashboard" class="nav-item">
+          <div class="nav-item-left">
+            <svg class="icon-svg" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+            <span>Dashboard Grafik</span>
+          </div>
+        </button>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="mini-card">
+          <div class="mini-card-row">
+            <span class="mini-card-label">Data Besar Valid</span>
+            <span id="sidebar-master-ton" class="text-emerald font-mono font-bold">0 Ton</span>
+          </div>
+          <p class="mini-card-desc">Gabungan ROMPAD (Weighbridge) + LGSP/RIM (Direct).</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CONTENT AREA -->
+    <main id="pages-container" class="content-area">
+      <!-- Konten tiap halaman dimuat otomatis dari folder pages/*.html oleh js/main.js -->
+    </main>
+  </div>
+
+  <!-- [UPDATE] Script frontend dipisah per proses ke folder js/ (menggantikan app.js tunggal) -->
+  <script src="js/state.js?v=12"></script>
+  <script src="js/data-mentah.js?v=5"></script>
+  <script src="js/validasi1.js?v=2"></script>
+  <script src="js/validasi2.js?v=12"></script>
+  <script src="js/adjustment.js?v=17"></script>
+  <script src="js/main.js?v=4"></script>
+</body>
+</html>

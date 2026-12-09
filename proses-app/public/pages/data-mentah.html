@@ -1,0 +1,95 @@
+<!-- TAHAP 1: DATA MENTAH -->
+<section id="page-data" class="page-section">
+  <div class="flex-between">
+    <div>
+      <div class="section-tag">Tahap 1 • Raw Data dari Input Aplikasi Sebelumnya</div>
+      <h2 class="section-title">Data Mentah (Lapangan, Stockpile &amp; Orefeed)</h2>
+      <p id="raw-status-msg" class="section-desc">Memeriksa data masuk dari server...</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <button type="button" onclick="loadDataFromServer()" class="btn-outline">
+        <span>Refresh Data</span>
+      </button>
+      <button type="button" onclick="switchPage('validasi-1')" class="btn-primary">
+        <span>Mulai Validasi Tahap 1</span>
+        <svg class="icon-svg" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="flex-between mt-4">
+    <div class="tab-group">
+      <button onclick="switchRawTab('lapangan')" id="raw-tab-lapangan" class="raw-tab-btn active">
+        <span>Data Lapangan (OREMINED)</span>
+        <span id="cnt-raw-lap" class="tab-badge">0</span>
+      </button>
+      <button onclick="switchRawTab('stockpile')" id="raw-tab-stockpile" class="raw-tab-btn">
+        <span>Data Stockpile</span>
+        <span id="cnt-raw-stk" class="tab-badge">0</span>
+      </button>
+      <button onclick="switchRawTab('orefeed')" id="raw-tab-orefeed" class="raw-tab-btn">
+        <span>Data Orefeed</span>
+        <span id="cnt-raw-feed" class="tab-badge">0</span>
+      </button>
+    </div>
+
+    <div class="search-box">
+      <input type="text" id="raw-search" oninput="renderRawTable()" placeholder="Cari Oreline_ID, Pit, Truck..." class="search-input">
+      <svg class="icon-svg search-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+    </div>
+  </div>
+
+  <!-- Filter Data Mentah: Tahun, Bulan, Tanggal, Pit, Oreline_ID, Shift, Truck Type -->
+  <div id="raw-filters-bar" class="flex items-center gap-2 mt-4" style="flex-wrap:wrap;">
+    <div class="filter-box">
+      <span class="text-xs text-muted">Tahun:</span>
+      <select id="raw-filter-year" onchange="onYearMonthFilterChange('raw-filter', renderRawTable)" class="select-dropdown">
+        <option value="ALL">Semua Tahun</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Bulan:</span>
+      <select id="raw-filter-month" onchange="onYearMonthFilterChange('raw-filter', renderRawTable)" class="select-dropdown">
+        <option value="ALL">Semua Bulan</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Tanggal:</span>
+      <input type="date" id="raw-filter-date" onchange="onDatePickerFilterChange('raw-filter', renderRawTable)" class="date-input-filter" title="Pilih tanggal spesifik">
+      <button type="button" id="raw-filter-date-clear" onclick="clearDatePickerFilter('raw-filter', renderRawTable)" class="filter-clear-btn hidden" title="Tampilkan semua tanggal">&times;</button>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Pit:</span>
+      <select id="raw-filter-pit" onchange="renderRawTable()" class="select-dropdown">
+        <option value="ALL">Semua Pit</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Oreline_ID:</span>
+      <select id="raw-filter-oreline" onchange="renderRawTable()" class="select-dropdown">
+        <option value="ALL">Semua Oreline_ID</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Shift:</span>
+      <select id="raw-filter-shift" onchange="renderRawTable()" class="select-dropdown">
+        <option value="ALL">Semua Shift</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Truck Type:</span>
+      <select id="raw-filter-truck-type" onchange="renderRawTable()" class="select-dropdown">
+        <option value="ALL">Semua Truck Type</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="table-container mt-4">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead id="raw-table-head"></thead>
+        <tbody id="raw-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>

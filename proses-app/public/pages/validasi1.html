@@ -1,0 +1,115 @@
+<!-- TAHAP 2: VALIDASI TAHAP 1 -->
+<section id="page-validasi-1" class="page-section hidden">
+  <div class="flex-between">
+    <div>
+      <div class="section-tag">Tahap 2 (Data Lapangan vs Data Stockpile)</div>
+      <h2 class="section-title">Validasi Tahap 1: Pengecekan 8 Parameter Acuan</h2>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="runValidasiTahap1()" class="btn-outline">
+        <span>Jalankan Validasi</span>
+      </button>
+      <button onclick="switchPage('validasi-2')" class="btn-primary">
+        <span>Lanjut ke Validasi Tahap 2 &rarr;</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- [UPDATE] Kartu acuan parameter disederhanakan tanpa dekorasi ikon diamond -->
+  <div class="card-box mt-4 p-4">
+    <div class="mb-2">
+      <span class="text-xs font-bold uppercase tracking-wider text-muted">Acuan Validasi Tahap 1 (8 Parameter Wajib Match)</span>
+    </div>
+    <div class="grid-8 font-mono text-xs">
+      <div class="param-box">1. Date</div>
+      <div class="param-box">2. Shift</div>
+      <div class="param-box">3. Oreline_ID</div>
+      <div class="param-box">4. Truck Type</div>
+      <div class="param-box">5. Truck Number</div>
+      <div class="param-box">6. Material</div>
+      <div class="param-box">7. Destination</div>
+      <div class="param-box">8. Load</div>
+    </div>
+  </div>
+
+  <div class="grid-3 mt-4">
+    <div id="kpi-card-all" onclick="setValidasi1Filter('ALL')" class="kpi-card" style="cursor:pointer;">
+      <p class="kpi-label">Semua Data</p>
+      <p id="v1-kpi-total" class="kpi-value">0</p>
+    </div>
+    <div id="kpi-card-mismatch" onclick="setValidasi1Filter('MISMATCH')" class="kpi-card red-border" style="cursor:pointer;">
+      <p class="kpi-label text-red">Hanya Mismatch</p>
+      <p id="v1-kpi-mismatch" class="kpi-value text-red">0</p>
+    </div>
+    <div id="kpi-card-match" onclick="setValidasi1Filter('MATCH')" class="kpi-card emerald-border" style="cursor:pointer;">
+      <p class="kpi-label text-emerald">Tervalidasi (Match)</p>
+      <p id="v1-kpi-match" class="kpi-value text-emerald">0</p>
+    </div>
+  </div>
+
+  <div class="flex-between mt-4">
+    <div class="tab-group">
+      <button type="button" onclick="setValidasi1View('rekap')" id="v1-mode-rekap" class="raw-tab-btn active">
+        <span>Rekap Load (Per Grup)</span>
+        <span id="cnt-v1-rekap" class="tab-badge">0</span>
+      </button>
+      <button type="button" onclick="setValidasi1View('detail')" id="v1-mode-detail" class="raw-tab-btn">
+        <span>Detail Baris (Per Retase)</span>
+        <span id="cnt-v1-detail" class="tab-badge">0</span>
+      </button>
+    </div>
+
+    <div class="search-box">
+      <input type="text" id="v1-search" oninput="renderValidasi1Page()" placeholder="Cari Oreline_ID, Pit, Truck No..." class="search-input">
+      <svg class="icon-svg search-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+    </div>
+  </div>
+
+  <!-- Filter Validasi Tahap 1: Tahun, Bulan, Tanggal (date picker), Oreline_ID, Shift, Truck Type -->
+  <div class="flex items-center gap-2 mt-4" style="flex-wrap:wrap;">
+    <div class="filter-box">
+      <span class="text-xs text-muted">Tahun:</span>
+      <select id="v1-filter-year" onchange="onYearMonthFilterChange('v1-filter', renderValidasi1Page)" class="select-dropdown">
+        <option value="ALL">Semua Tahun</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Bulan:</span>
+      <select id="v1-filter-month" onchange="onYearMonthFilterChange('v1-filter', renderValidasi1Page)" class="select-dropdown">
+        <option value="ALL">Semua Bulan</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Tanggal:</span>
+      <input type="date" id="v1-filter-date" onchange="onDatePickerFilterChange('v1-filter', renderValidasi1Page)" class="date-input-filter" title="Pilih tanggal spesifik">
+      <button type="button" id="v1-filter-date-clear" onclick="clearDatePickerFilter('v1-filter', renderValidasi1Page)" class="filter-clear-btn hidden" title="Tampilkan semua tanggal">&times;</button>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Oreline_ID:</span>
+      <select id="v1-filter-oreline" onchange="renderValidasi1Page()" class="select-dropdown">
+        <option value="ALL">Semua Oreline_ID</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Shift:</span>
+      <select id="v1-filter-shift" onchange="renderValidasi1Page()" class="select-dropdown">
+        <option value="ALL">Semua Shift</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Truck Type:</span>
+      <select id="v1-filter-truck-type" onchange="renderValidasi1Page()" class="select-dropdown">
+        <option value="ALL">Semua Truck Type</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="table-container mt-4">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead id="v1-table-head"></thead>
+        <tbody id="v1-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>

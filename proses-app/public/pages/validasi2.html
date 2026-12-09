@@ -1,0 +1,247 @@
+<!-- TAHAP 3: RINGKASAN VALIDASI TAHAP 2 -->
+<section id="page-validasi-2" class="page-section hidden">
+  <div class="flex-between">
+    <div>
+      <div class="section-tag">Tahap 3 • Pemisahan Destinasi ROMPAD vs LGSP / RIM</div>
+      <h2 class="section-title">Validasi Tahap 2</h2>
+    </div>
+    <div class="flex items-center gap-2">
+      <button type="button" onclick="switchPage('rompad')" class="btn-outline">
+        <span>Halaman ROMPAD</span>
+      </button>
+      <button type="button" onclick="switchPage('lgsp')" class="btn-outline">
+        <span>Halaman LGSP / RIM</span>
+      </button>
+      <button type="button" onclick="switchPage('adjustment')" class="btn-primary">
+        <span>Proses Adjustment &rarr;</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="grid-2 mt-4">
+    <div class="card-box orange-border p-5">
+      <span class="badge-dest">DESTINASI SELAIN LGSP / RIM</span>
+      <h3 class="card-title mt-2">ROMPAD (Validasi Timbangan • 5 Parameter)</h3>
+      <p class="section-desc mt-1">Dicocokkan dengan data timbangan berdasarkan Date, Shift, Truck Type, Truck Number, dan Load.</p>
+      <div class="flex-between mt-4">
+        <div>
+          <div class="kpi-label">Jumlah Baris</div>
+          <div id="v2-sum-rompad-count" class="kpi-value">0</div>
+        </div>
+        <button onclick="switchPage('rompad')" class="btn-primary text-xs">Buka Halaman ROMPAD &rarr;</button>
+      </div>
+    </div>
+
+    <div class="card-box emerald-border p-5">
+      <span class="badge-dest-emerald">DESTINASI LGSP / RIM</span>
+      <h3 class="card-title mt-2">LGSP / RIM (Direct Entry)</h3>
+      <p class="section-desc mt-1">Langsung masuk tanpa validasi ulang ke jembatan timbang.</p>
+      <div class="flex-between mt-4">
+        <div>
+          <div class="kpi-label">Jumlah Baris</div>
+          <div id="v2-sum-lgsp-count" class="kpi-value text-emerald">0</div>
+        </div>
+        <button onclick="switchPage('lgsp')" class="btn-outline text-xs">Buka Halaman LGSP / RIM &rarr;</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HALAMAN KHUSUS ROMPAD -->
+<section id="page-rompad" class="page-section hidden">
+  <div class="flex-between">
+    <div>
+      <div class="section-tag">Validasi Tahap 2 • Destinasi Selain LGSP / RIM</div>
+      <h2 class="section-title">Halaman ROMPAD (Weighbridge)</h2>
+      <p class="section-desc">Validasi berdasarkan 5 parameter: Date, Shift, Truck Type, Truck Number, dan Load (berdasarkan Oreline_ID).</p>
+    </div>
+    <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+      <button type="button" onclick="switchPage('validasi-2')" class="btn-outline">
+        <span>&larr; Kembali ke Tahap 2</span>
+      </button>
+      <button type="button" onclick="switchPage('lgsp')" class="btn-outline">
+        <span>Ke Halaman LGSP / RIM &rarr;</span>
+      </button>
+      <input type="file" id="wb-file-input" accept=".csv,.xlsx,.xls" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none" onchange="handleWeighbridgeUpload(event)">
+      <button id="wb-upload-btn" type="button" onclick="document.getElementById('wb-file-input').click()" class="btn-primary text-xs">
+        Impor Weighbridge (CSV/XLSX)
+      </button>
+      <div id="wb-preview-date-box" class="filter-box hidden" title="Pilih tanggal yang akan disimpan ke server">
+        <span class="text-xs text-muted">Simpan Tgl:</span>
+        <select id="wb-preview-date-select" onchange="onWeighbridgePreviewDateChange()" class="select-dropdown"></select>
+      </div>
+      <button id="wb-save-btn" type="button" onclick="saveWeighbridgeToServer()" class="btn-secondary text-xs hidden">
+        Simpan ke Server
+      </button>
+      <button id="wb-discard-btn" type="button" onclick="discardLocalWeighbridge()" class="btn-outline text-xs hidden">
+        Batal Preview
+      </button>
+      <button id="wb-clear-btn" type="button" onclick="clearServerWeighbridge()" class="btn-outline text-xs text-red">
+        Hapus Data Server
+      </button>
+      <button type="button" onclick="switchPage('adjustment')" class="btn-primary text-xs">
+        <span>Proses Adjustment &rarr;</span>
+      </button>
+    </div>
+  </div>
+  <!-- [UPDATE] Status teks upload weighbridge disembunyikan (hidden) agar halaman ROMPAD tetap ringkas -->
+  <p id="wb-upload-status" class="section-desc mt-2 hidden"></p>
+
+  <!-- Filter ROMPAD (Validasi Tahap 2): Tahun, Bulan, Tanggal (date picker), Oreline_ID, Shift, Truck Type -->
+  <div class="flex items-center gap-2 mt-4" style="flex-wrap:wrap;">
+    <div class="filter-box">
+      <span class="text-xs text-muted">Tahun:</span>
+      <select id="v2-rompad-filter-year" onchange="onYearMonthFilterChange('v2-rompad-filter', renderValidasi2AndSubpages)" class="select-dropdown">
+        <option value="ALL">Semua Tahun</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Bulan:</span>
+      <select id="v2-rompad-filter-month" onchange="onYearMonthFilterChange('v2-rompad-filter', renderValidasi2AndSubpages)" class="select-dropdown">
+        <option value="ALL">Semua Bulan</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Tanggal:</span>
+      <input type="date" id="v2-rompad-filter-date" onchange="onDatePickerFilterChange('v2-rompad-filter', renderValidasi2AndSubpages)" class="date-input-filter" title="Pilih tanggal spesifik">
+      <button type="button" id="v2-rompad-filter-date-clear" onclick="clearDatePickerFilter('v2-rompad-filter', renderValidasi2AndSubpages)" class="filter-clear-btn hidden" title="Tampilkan semua tanggal">&times;</button>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Oreline_ID:</span>
+      <select id="v2-rompad-filter-oreline" onchange="renderValidasi2AndSubpages()" class="select-dropdown">
+        <option value="ALL">Semua Oreline_ID</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Shift:</span>
+      <select id="v2-rompad-filter-shift" onchange="renderValidasi2AndSubpages()" class="select-dropdown">
+        <option value="ALL">Semua Shift</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Truck Type:</span>
+      <select id="v2-rompad-filter-truck-type" onchange="renderValidasi2AndSubpages()" class="select-dropdown">
+        <option value="ALL">Semua Truck Type</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Tabel ROMPAD: validasi 5 parameter (Date, Shift, Truck Type, Truck No, Load) per Oreline_ID -->
+  <div class="table-container mt-4">
+    <div class="table-responsive">
+      <table class="data-table text-xs">
+        <thead>
+          <tr>
+            <th class="p-2.5">Date &amp; Shift</th>
+            <th class="p-2.5 text-center">Project</th>
+            <th class="p-2.5">Oreline_ID</th>
+            <th class="p-2.5">Truck Type</th>
+            <th class="p-2.5">Truck No (Internal)</th>
+            <th class="p-2.5">Truck No (Timbangan)</th>
+            <th class="p-2.5 text-center">Load Internal</th>
+            <th class="p-2.5 text-center">Load Timbangan</th>
+            <th class="p-2.5 text-center">Status</th>
+            <th class="p-2.5 text-red font-bold">Keterangan</th>
+          </tr>
+        </thead>
+        <tbody id="v2-rompad-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- HALAMAN KHUSUS LGSP / RIM -->
+<section id="page-lgsp" class="page-section hidden">
+  <div class="flex-between">
+    <div>
+      <div class="section-tag">Validasi Tahap 2 • Destinasi LGSP &amp; RIM</div>
+      <h2 class="section-title">Halaman LGSP &amp; RIM (Direct Entry)</h2>
+      <p class="section-desc">Data dengan destinasi LGSP (RR, HR, UG) dan RIM langsung diterima tanpa validasi timbangan.</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <button type="button" onclick="switchPage('validasi-2')" class="btn-outline">
+        <span>&larr; Kembali ke Tahap 2</span>
+      </button>
+      <button type="button" onclick="switchPage('rompad')" class="btn-outline text-xs">
+        <span>Ke Halaman ROMPAD &rarr;</span>
+      </button>
+      <button type="button" onclick="switchPage('adjustment')" class="btn-primary text-xs">
+        <span>Proses Adjustment &rarr;</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Tab Utama LGSP vs RIM -->
+  <div class="flex-between mt-4">
+    <div class="tab-group">
+      <button type="button" onclick="switchV2LgspTab('lgsp')" id="v2-lgsp-tab-lgsp" class="raw-tab-btn active">
+        <span>LGSP</span>
+        <span id="cnt-v2-lgsp-main" class="tab-badge">0</span>
+      </button>
+      <button type="button" onclick="switchV2LgspTab('rim')" id="v2-lgsp-tab-rim" class="raw-tab-btn">
+        <span>RIM</span>
+        <span id="cnt-v2-rim-main" class="tab-badge">0</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Filter LGSP / RIM (Validasi Tahap 2): Tahun, Bulan, Tanggal (date picker), Oreline_ID, Shift, Truck Type -->
+  <div class="flex items-center gap-2 mt-4" style="flex-wrap:wrap;">
+    <div class="filter-box">
+      <span class="text-xs text-muted">Tahun:</span>
+      <select id="v2-lgsp-filter-year" onchange="onYearMonthFilterChange('v2-lgsp-filter', renderValidasi2AndSubpages)" class="select-dropdown">
+        <option value="ALL">Semua Tahun</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Bulan:</span>
+      <select id="v2-lgsp-filter-month" onchange="onYearMonthFilterChange('v2-lgsp-filter', renderValidasi2AndSubpages)" class="select-dropdown">
+        <option value="ALL">Semua Bulan</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Tanggal:</span>
+      <input type="date" id="v2-lgsp-filter-date" onchange="onDatePickerFilterChange('v2-lgsp-filter', renderValidasi2AndSubpages)" class="date-input-filter" title="Pilih tanggal spesifik">
+      <button type="button" id="v2-lgsp-filter-date-clear" onclick="clearDatePickerFilter('v2-lgsp-filter', renderValidasi2AndSubpages)" class="filter-clear-btn hidden" title="Tampilkan semua tanggal">&times;</button>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Oreline_ID:</span>
+      <select id="v2-lgsp-filter-oreline" onchange="renderValidasi2AndSubpages()" class="select-dropdown">
+        <option value="ALL">Semua Oreline_ID</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Shift:</span>
+      <select id="v2-lgsp-filter-shift" onchange="renderValidasi2AndSubpages()" class="select-dropdown">
+        <option value="ALL">Semua Shift</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <span class="text-xs text-muted">Truck Type:</span>
+      <select id="v2-lgsp-filter-truck-type" onchange="renderValidasi2AndSubpages()" class="select-dropdown">
+        <option value="ALL">Semua Truck Type</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Tabel LGSP / RIM: menampilkan daftar Truck No & jumlah Load per Oreline_ID (direct tanpa timbangan) -->
+  <div class="table-container mt-4">
+    <div class="table-responsive">
+      <table class="data-table text-xs">
+        <thead>
+          <tr>
+            <th class="p-2.5">Date &amp; Shift</th>
+            <th class="p-2.5">Oreline_ID</th>
+            <th class="p-2.5">Truck Type</th>
+            <th class="p-2.5">Truck No</th>
+            <th class="p-2.5">Destination</th>
+            <th class="p-2.5 text-center">Load</th>
+            <th class="p-2.5 text-right">Tonase</th>
+            <th class="p-2.5 text-center">Status</th>
+          </tr>
+        </thead>
+        <tbody id="v2-lgsp-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>

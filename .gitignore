@@ -1,0 +1,14 @@
+# Library hasil npm install (install ulang via "npm install")
+node_modules/
+
+# File konfigurasi rahasia (password database, JWT_SECRET, dll.)
+.env
+.env.*
+!.env.example
+
+# File log sementara
+*.log
+
+# File sistem bawaan Windows / macOS
+Thumbs.db
+.DS_Store

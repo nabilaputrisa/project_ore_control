@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Admin Pilihan – Ore Control</title>
+<link rel="stylesheet" href="/css/style.css?v=13" />
+<script>
+/* Tema gelap/terang */
+(function(){var K="oc_theme",r=document.documentElement;
+function get(){try{return localStorage.getItem(K)}catch(e){return null}}
+function sys(){return window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}
+function apply(t){r.setAttribute("data-theme",t);var b=document.getElementById("themeBtn");
+ if(b){b.setAttribute("aria-label",t==="dark"?"Ganti ke tema terang":"Ganti ke tema gelap")}}
+apply(get()||sys());
+document.addEventListener("DOMContentLoaded",function(){apply(get()||sys());var b=document.getElementById("themeBtn");
+ if(b)b.onclick=function(){var n=r.getAttribute("data-theme")==="dark"?"light":"dark";try{localStorage.setItem(K,n)}catch(e){}apply(n)}});
+window.addEventListener("pageshow",function(){apply(get()||sys())});
+window.addEventListener("storage",function(e){if(e.key===K)apply(get()||sys())});
+})();
+</script>
+<script src="/js/auth.js?v=2"></script>
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <a class="brand" href="/"><div class="logo"><img src="/img/logo.png" alt="CPM" onerror="this.parentNode.classList.add('txt');this.replaceWith('CPM')"></div><div><b>PT. CITRA PALU MINERALS</b><small>ORE CONTROL MANAGEMENT SYSTEM</small></div></a>
+  <nav class="nav">
+    <a href="/">Beranda</a>
+    <a href="/input">Input Lapangan</a>
+    <a href="/stockpile">Input Stockpile</a>
+    <a href="/admin" class="on">Tambah Form</a>
+  </nav>
+  <div class="actions">
+    <a class="login" id="logoutBtn" href="/login" aria-label="Keluar"><span>Keluar</span></a>
+    <button class="theme-btn" id="themeBtn" type="button" aria-label="Ganti tema">
+      <svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </div>
+</div></header>
+<main>
+  <h1>Pengaturan Form &amp; Personel</h1>
+
+  <!-- ===== PANEL ADMIN ===== -->
+  <section id="adm" hidden>
+    <div class="card">
+      <h2>Edit Daftar Pilihan</h2>
+
+      <div class="col">
+        <div class="f">
+          <label for="formCategory">Kategori Form</label>
+          <select id="formCategory">
+            <option value="lapangan">Input Lapangan</option>
+            <option value="stockpile">Input Stockpile</option>
+          </select>
+        </div>
+
+        <div class="f">
+          <label for="lSel">Daftar Pilihan Aktif</label>
+          <div class="row">
+            <select id="lSel" style="flex:1"></select>
+            <button id="lDel" class="danger" type="button">Hapus list</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD ANAK: Elevation (Pit Code) / Truck No (Truck Type) / sub-daftar buatan -->
+      <div id="cardAnak" class="card-anak" hidden>
+        <h4 id="judulAnak"></h4>
+        <div id="isiAnak"></div>
+        <div class="row" style="margin-top:10px;flex-wrap:wrap">
+          <input id="nAnak" type="text" style="flex:1;min-width:160px" placeholder="Tambah baru, mis. pc01 atau DT BARU">
+          <button class="pri" id="nAnakOk" type="button">+ Tambah</button>
+        </div>
+      </div>
+
+      <!-- TAMBAH ITEM BARU (khusus Stockpile) -->
+      <div class="newbox">
+        <h3>Tambah Item Baru</h3>
+        <div class="row" style="flex-wrap:wrap">
+          <input id="nName" type="text" placeholder="mis. DT BARU" style="flex:1;min-width:200px" />
+          <button class="pri" id="nOk" type="button">+ Tambah</button>
+        </div>
+      </div>
+
+      <!-- CARD: TAMBAH DAFTAR PILIHAN AKTIF BARU -->
+      <div id="cardBaru" class="card-anak">
+        <h4>Tambah Daftar Pilihan Aktif Baru</h4>
+        <input id="nList" type="text" placeholder="Nama daftar, mis. Jembatan">
+
+        <div class="card-anak dalam">
+          <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;color:var(--tx)">
+            <input id="nListAnak" type="checkbox"> <b>Bercabang lagi?</b>
+            <small class="hint">(punya sub-daftar, seperti Pit Code → Elevation)</small>
+          </label>
+          <div id="nAnakWrap" hidden style="margin-top:10px">
+            <input id="nListAnakNama" type="text" placeholder="Nama sub-daftar, mis. Timbang">
+          </div>
+        </div>
+
+        <button class="pri" id="nListOk" type="button">+ Buat daftar</button>
+      </div>
+
+      <div class="f" style="margin-top:16px">
+        <label for="lTxt">Isi pilihan (satu per baris)</label>
+        <textarea id="lTxt" rows="10" placeholder="Ketik pilihan di sini, satu per baris..."></textarea>
+      </div>
+      <div class="err" id="lMsg"></div>
+      <div class="bar"><button class="pri" id="lSave" type="button">Simpan pilihan</button></div>
+    </div>
+
+    <!-- MODAL EDIT DATA STOCKPILE -->
+    <div class="mdl" id="spEditModal" hidden>
+      <div class="card mdl-card" role="dialog" aria-modal="true" aria-labelledby="spEditTitle" style="max-width:540px;width:92%">
+        <h3 id="spEditTitle">Edit Data Stockpile</h3>
+        <div class="grid">
+          <div class="f" style="grid-column:1/-1">
+            <label for="spEdOl">Oreline</label>
+            <select id="spEdOl"></select>
+          </div>
+          <div class="f"><label for="spEdDate">Date</label><input type="date" id="spEdDate"></div>
+          <div class="f">
+            <label for="spEdShift">Shift</label>
+            <select id="spEdShift">
+              <option value="DS">DS</option>
+              <option value="NS">NS</option>
+            </select>
+          </div>
+          <div class="f"><label for="spEdTime">Time</label><input type="time" id="spEdTime"></div>
+          <div class="f"><label for="spEdTT">Truck Type</label><select id="spEdTT"></select></div>
+          <div class="f"><label for="spEdTN">Truck No</label><select id="spEdTN"></select></div>
+          <div class="f"><label for="spEdMat">Material</label><select id="spEdMat"></select></div>
+          <div class="f"><label for="spEdDest">Destination</label><select id="spEdDest"></select></div>
+        </div>
+        <div class="err" id="spEdErr"></div>
+        <div class="bar">
+          <button type="button" id="spEdCancel">Batal</button>
+          <button type="button" class="pri" id="spEdSave">Simpan Perubahan</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== KELOLA OPERATOR & ORE CHECKER ===== -->
+    <div class="card">
+      <h2>Kelola Nama Operator &amp; Ore Checker</h2>
+      <p class="hint">Nama yang didaftarkan muncul di pilihan Ore Spotter / Operator (Input Lapangan) dan Ore Checker (Input Stockpile).</p>
+
+      <div class="grid">
+        <div class="f" style="grid-column:1/-1">
+          <label for="opTarget">Role / Kategori</label>
+          <select id="opTarget">
+            <option value="operators">Operator Lapangan</option>
+            <option value="ore_checkers">Ore Checker (Stockpile)</option>
+          </select>
+        </div>
+
+        <div class="f">
+          <label for="newOpSurname">Sure Name</label>
+          <input id="newOpSurname" type="text">
+        </div>
+        <div class="f">
+          <label for="newOpNickname">Nickname</label>
+          <input id="newOpNickname" type="text">
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:12px;flex-wrap:wrap;align-items:flex-end">
+        <div class="f" style="flex:1;min-width:90px">
+          <label for="newOpDay">Tanggal Daftar</label>
+          <select id="newOpDay"></select>
+        </div>
+        <div class="f" style="flex:1;min-width:120px">
+          <label for="newOpMonth">Bulan</label>
+          <select id="newOpMonth"></select>
+        </div>
+        <div class="f" style="flex:1;min-width:100px">
+          <label for="newOpYear">Tahun</label>
+          <select id="newOpYear"></select>
+        </div>
+        <button class="pri" id="addOpBtn" type="button">+ Tambah</button>
+      </div>
+
+      <div class="err" id="opMsg"></div>
+
+      <h3 class="subh">Operator Lapangan / Ore Spotter</h3>
+      <div id="opListLap"></div>
+
+      <h3 class="subh">Ore Checker (Stockpile)</h3>
+      <div id="opListSp"></div>
+    </div>
+  </section>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/admin.js?v=26"></script>
+</main>
+<script>
+(function(){function m(e){e.classList.toggle("ok",/^\s*\u2713/.test(e.textContent))}
+document.querySelectorAll(".err").forEach(function(e){m(e);new MutationObserver(function(){m(e)}).observe(e,{childList:true,characterData:true,subtree:true})})})();
+</script>
+</body>
+</html>
