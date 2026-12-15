@@ -803,7 +803,11 @@ async function handleWeighbridgeUpload(event) {
       statusEl.dataset.customMsg = "1";
       statusEl.textContent = `Gagal membaca "${file.name}": ${err.message}`;
     }
-    alert("Gagal membaca file weighbridge: " + err.message);
+    await appAlert({
+      title: "Gagal Membaca File Weighbridge",
+      message: err.message || "Format file tidak valid.",
+      tone: "error",
+    });
   } finally {
     if (btn) {
       btn.disabled = false;
@@ -815,7 +819,11 @@ async function handleWeighbridgeUpload(event) {
 
 async function saveWeighbridgeToServer() {
   if (!pendingWeighbridgeFile) {
-    alert("Belum ada file timbangan lokal yang siap disimpan.");
+    await appAlert({
+      title: "Belum Ada File Timbangan",
+      message: "Silakan pilih/unggah file CSV atau XLSX weighbridge terlebih dahulu sebelum menyimpan.",
+      tone: "info",
+    });
     return;
   }
 
@@ -881,14 +889,23 @@ async function saveWeighbridgeToServer() {
     const keptMsg = Array.isArray(data.tanggal_terlindungi) && data.tanggal_terlindungi.length
       ? `\n${data.tanggal_terlindungi.length} tanggal sudah MATCH di server sehingga tidak ditimpa.`
       : "";
-    alert(`Berhasil disimpan ke server: ${data.masuk || 0} baris masuk.${skipMsg}${keptMsg}`);
+    await appAlert({
+      title: "Data Timbangan Tersimpan",
+      subtitle: file.name,
+      message: `Berhasil disimpan ke server: ${data.masuk || 0} baris masuk.${skipMsg}${keptMsg}`,
+      tone: "success",
+    });
   } catch (err) {
     console.error("Gagal simpan weighbridge:", err);
     if (statusEl) {
       statusEl.dataset.customMsg = "1";
       statusEl.textContent = `Gagal simpan "${file.name}": ${err.message}`;
     }
-    alert("Gagal simpan weighbridge: " + err.message);
+    await appAlert({
+      title: "Gagal Simpan Weighbridge",
+      message: err.message || "Terjadi kesalahan saat menyimpan data.",
+      tone: "error",
+    });
   } finally {
     if (saveBtn) {
       saveBtn.disabled = false;
@@ -909,7 +926,14 @@ async function discardLocalWeighbridge() {
 }
 
 async function clearServerWeighbridge() {
-  if (!confirm("Hapus semua data timbangan yang tersimpan di server?")) return;
+  const ok = await appConfirm({
+    title: "Hapus Semua Data Timbangan?",
+    subtitle: "Data weighbridge di server",
+    message: "Seluruh data timbangan (weighbridge) yang tersimpan di server akan dihapus permanen.",
+    confirmText: "Ya, Hapus Semua",
+    danger: true,
+  });
+  if (!ok) return;
   const clearBtn = document.getElementById("wb-clear-btn");
   const statusEl = document.getElementById("wb-upload-status");
   const prevText = clearBtn ? clearBtn.textContent : "";
@@ -934,7 +958,11 @@ async function clearServerWeighbridge() {
     renderValidasi2AndSubpages();
   } catch (err) {
     console.error("Gagal menghapus data timbangan:", err);
-    alert("Gagal menghapus data timbangan: " + err.message);
+    await appAlert({
+      title: "Gagal Menghapus Data Timbangan",
+      message: err.message || "Terjadi kesalahan saat menghapus data.",
+      tone: "error",
+    });
   } finally {
     if (clearBtn) {
       clearBtn.disabled = false;

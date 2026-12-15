@@ -1,6 +1,6 @@
 // ============================================================================
-// [BARU] lib/truckMaster.js — Master Tipe Truk, Unit Truk & Library Truck Factor
-// Menyimpan helper normalisasi bersama, inisialisasi otomatis tabel master DB,
+// [UPDATE] lib/truckMaster.js — Master Tipe Truk (termasuk Truck Factor) & Unit Truk
+// Menyimpan helper normalisasi bersama, inisialisasi & migrasi otomatis tabel master DB,
 // dan fungsi lookup Class/No.Unit langsung terhadap tabel truck_types & trucks.
 // ============================================================================
 
@@ -9,15 +9,69 @@ const normTN = (v) => String(v ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g,
 const disp = (v) => String(v ?? "").trim() || "-";
 const compactKey = (v) => String(v ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-// Data awal Master Tipe Truk, 106 Unit Truk, dan Library Truck Factor (sinkron dengan schema.sql)
-const DEFAULT_TRUCK_TYPES = [
-  { code: "VOL", hauler_name: "ADT VOLVO", wb_class: "60T", aliases: ["VOL", "ADT VOL", "ADT VOLVO", "60T", "ADT 60T"] },
-  { code: "CAT", hauler_name: "ADT CAT", wb_class: "40T", aliases: ["CAT", "ADT CAT", "40T", "ADT 40T"] },
-  { code: "DT AKM", hauler_name: "DT AKM", wb_class: "20T", aliases: ["DT AKM", "AKM"] },
-  { code: "DT FEED", hauler_name: "DT FEED", wb_class: "20T", aliases: ["DT FEED", "FEED"] },
-  { code: "DT UG", hauler_name: "UT/DT UG", wb_class: "20T", aliases: ["DT UG", "DT UG/UT", "UT/DT UG", "DT UT", "UG/UT", "UG", "20T"] },
-  { code: "Wheel Loader", hauler_name: "Wheel Loader", wb_class: null, aliases: ["WHEEL LOADER", "WL"] },
+// Pemetaan kolom Truck Factor di tabel truck_types terhadap nama Type of Material
+const TRUCK_FACTOR_COLUMNS = [
+  { col: "tf_oxide", material: "Oxide" },
+  { col: "tf_transisi", material: "Transisi" },
+  { col: "tf_transisi_2", material: "Transisi 2" },
+  { col: "tf_transisi_ug", material: "Transisi UG" },
+  { col: "tf_fresh", material: "Fresh" },
+  { col: "tf_fresh_2", material: "Fresh 2" },
+  { col: "tf_reclaim", material: "Reclaim" },
 ];
+
+// Data awal Master Tipe Truk + Truck Factor (digabung 1 tabel, sinkron dengan schema.sql)
+const DEFAULT_TRUCK_TYPES = [
+  {
+    code: "VOL", hauler_name: "ADT VOLVO", wb_class: "60T",
+    aliases: ["VOL", "ADT VOL", "ADT VOLVO", "60T", "ADT 60T"],
+    tf_oxide: null, tf_transisi: 50.22, tf_transisi_2: null, tf_transisi_ug: null, tf_fresh: null, tf_fresh_2: null, tf_reclaim: null,
+  },
+  {
+    code: "CAT", hauler_name: "ADT CAT", wb_class: "40T",
+    aliases: ["CAT", "ADT CAT", "40T", "ADT 40T"],
+    tf_oxide: null, tf_transisi: 37.21, tf_transisi_2: 32.0, tf_transisi_ug: null, tf_fresh: null, tf_fresh_2: null, tf_reclaim: null,
+  },
+  {
+    code: "DT AKM", hauler_name: "DT AKM", wb_class: "20T",
+    aliases: ["DT AKM", "AKM"],
+    tf_oxide: 15.0, tf_transisi: 21.0, tf_transisi_2: 21.0, tf_transisi_ug: null, tf_fresh: 25.0, tf_fresh_2: 21.0, tf_reclaim: null,
+  },
+  {
+    code: "DT FEED", hauler_name: "DT FEED", wb_class: "20T",
+    aliases: ["DT FEED", "FEED"],
+    tf_oxide: null, tf_transisi: 20.0, tf_transisi_2: 20.0, tf_transisi_ug: null, tf_fresh: null, tf_fresh_2: null, tf_reclaim: null,
+  },
+  {
+    code: "DT UG", hauler_name: "UT/DT UG", wb_class: "20T",
+    aliases: ["DT UG", "DT UG/UT", "UT/DT UG", "DT UT", "UG/UT", "UG", "20T"],
+    tf_oxide: null, tf_transisi: 20.0, tf_transisi_2: null, tf_transisi_ug: null, tf_fresh: null, tf_fresh_2: null, tf_reclaim: null,
+  },
+  {
+    code: "Wheel Loader", hauler_name: "Wheel Loader", wb_class: null,
+    aliases: ["WHEEL LOADER", "WL"],
+    tf_oxide: null, tf_transisi: 5.7, tf_transisi_2: 5.7, tf_transisi_ug: null, tf_fresh: 6.0, tf_fresh_2: 5.7, tf_reclaim: null,
+  },
+];
+
+// Ubah kolom tf_* pada tabel truck_types menjadi daftar [{ truck_type_code, material, factor }] agar perhitungan Adjustment tidak berubah
+function truckTypesToFactorList(truckTypes = []) {
+  const list = [];
+  for (const t of truckTypes) {
+    if (!t || !t.code) continue;
+    for (const fc of TRUCK_FACTOR_COLUMNS) {
+      const raw = t[fc.col];
+      if (raw !== null && raw !== undefined && raw !== "" && !Number.isNaN(Number(raw))) {
+        list.push({
+          truck_type_code: t.code,
+          material: fc.material,
+          factor: Number(raw),
+        });
+      }
+    }
+  }
+  return list;
+}
 
 const DEFAULT_AKM_UNITS = [
   "DT 9027 LIN", "DT 9029 LIN", "DT 9032 LIN", "DT 9044 LIN", "DT 9045 LIN",
@@ -40,23 +94,7 @@ const DEFAULT_TRUCKS = [
   ...DEFAULT_AKM_UNITS.map((truck_no) => ({ truck_type_code: "DT FEED", truck_no })),
 ];
 
-const DEFAULT_TRUCK_FACTORS = [
-  { truck_type_code: "DT AKM", material: "Oxide", factor: 15.0 },
-  { truck_type_code: "DT AKM", material: "Transisi", factor: 21.0 },
-  { truck_type_code: "DT AKM", material: "Fresh", factor: 25.0 },
-  { truck_type_code: "DT AKM", material: "Transisi 2", factor: 21.0 },
-  { truck_type_code: "DT AKM", material: "Fresh 2", factor: 21.0 },
-  { truck_type_code: "Wheel Loader", material: "Transisi", factor: 5.7 },
-  { truck_type_code: "Wheel Loader", material: "Fresh", factor: 6.0 },
-  { truck_type_code: "Wheel Loader", material: "Transisi 2", factor: 5.7 },
-  { truck_type_code: "Wheel Loader", material: "Fresh 2", factor: 5.7 },
-  { truck_type_code: "DT FEED", material: "Transisi", factor: 20.0 },
-  { truck_type_code: "DT FEED", material: "Transisi 2", factor: 20.0 },
-  { truck_type_code: "CAT", material: "Transisi", factor: 37.21 },
-  { truck_type_code: "CAT", material: "Transisi 2", factor: 32.0 },
-  { truck_type_code: "VOL", material: "Transisi", factor: 50.22 },
-  { truck_type_code: "DT UG", material: "Transisi", factor: 20.0 },
-];
+const DEFAULT_TRUCK_FACTORS = truckTypesToFactorList(DEFAULT_TRUCK_TYPES);
 
 // Bangun indeks lookup cepat dari tabel master truck_types & trucks di database
 function buildTruckMasterIndex(truckTypes = DEFAULT_TRUCK_TYPES, trucks = DEFAULT_TRUCKS) {
@@ -177,15 +215,32 @@ function resolveProjectCode(r) {
   return normProjectCode(r.int_pit || r.pit_code || r.location) || "RR";
 }
 
-// Auto-create & seed tabel master truck_types, trucks, dan truck_factors di database smart_ore
+// Auto-create, migrasi, & seed tabel master truck_types (termasuk kolom Truck Factor) dan trucks di database smart_ore
 async function ensureTruckMasterSchema(pool) {
+  let hadFactorCols = false;
+  try {
+    const colCheck = await pool.query(
+      `SELECT 1 FROM information_schema.columns
+       WHERE table_schema = current_schema() AND table_name = 'truck_types' AND column_name = 'tf_oxide'`
+    );
+    hadFactorCols = colCheck.rows.length > 0;
+  } catch (_) {}
+
   const ddl = [
     `CREATE TABLE IF NOT EXISTS truck_types (
        code text PRIMARY KEY,
        hauler_name text NOT NULL,
        wb_class text,
-       aliases text[] NOT NULL DEFAULT '{}'
+       aliases text[] NOT NULL DEFAULT '{}',
+       tf_oxide numeric(8,2),
+       tf_transisi numeric(8,2),
+       tf_transisi_2 numeric(8,2),
+       tf_transisi_ug numeric(8,2),
+       tf_fresh numeric(8,2),
+       tf_fresh_2 numeric(8,2),
+       tf_reclaim numeric(8,2)
      )`,
+    ...TRUCK_FACTOR_COLUMNS.map((fc) => `ALTER TABLE truck_types ADD COLUMN IF NOT EXISTS ${fc.col} numeric(8,2)`),
     `CREATE TABLE IF NOT EXISTS trucks (
        id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
        truck_type_code text NOT NULL REFERENCES truck_types(code) ON DELETE CASCADE,
@@ -195,13 +250,6 @@ async function ensureTruckMasterSchema(pool) {
      )`,
     `CREATE INDEX IF NOT EXISTS idx_trucks_type ON trucks (truck_type_code)`,
     `CREATE INDEX IF NOT EXISTS idx_trucks_no ON trucks (truck_no)`,
-    `CREATE TABLE IF NOT EXISTS truck_factors (
-       id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-       truck_type_code text NOT NULL REFERENCES truck_types(code) ON DELETE CASCADE,
-       material text NOT NULL,
-       factor numeric(8,2) NOT NULL,
-       UNIQUE (truck_type_code, material)
-     )`,
   ];
   for (const sql of ddl) {
     try {
@@ -212,14 +260,23 @@ async function ensureTruckMasterSchema(pool) {
     }
   }
   try {
-    for (const t of DEFAULT_TRUCK_TYPES) {
-      await pool.query(
-        `INSERT INTO truck_types (code, hauler_name, wb_class, aliases)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT (code) DO NOTHING`,
-        [t.code, t.hauler_name, t.wb_class, t.aliases]
-      );
+    const ttCnt = (await pool.query("SELECT count(*)::int AS n FROM truck_types")).rows[0].n;
+    if (ttCnt === 0) {
+      for (const t of DEFAULT_TRUCK_TYPES) {
+        await pool.query(
+          `INSERT INTO truck_types (
+             code, hauler_name, wb_class, aliases,
+             tf_oxide, tf_transisi, tf_transisi_2, tf_transisi_ug, tf_fresh, tf_fresh_2, tf_reclaim
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+           ON CONFLICT (code) DO NOTHING`,
+          [
+            t.code, t.hauler_name, t.wb_class, t.aliases,
+            t.tf_oxide, t.tf_transisi, t.tf_transisi_2, t.tf_transisi_ug, t.tf_fresh, t.tf_fresh_2, t.tf_reclaim,
+          ]
+        );
+      }
     }
+
     await pool.query(
       `UPDATE truck_types
        SET wb_class = '20T',
@@ -229,24 +286,57 @@ async function ensureTruckMasterSchema(pool) {
           OR (code = 'DT UG' AND (wb_class = 'DT 20T' OR 'DT 20T' = ANY(aliases)))`
     );
     await pool.query("DELETE FROM truck_types WHERE code = 'DT MUD' OR wb_class = '65T'");
-    for (const u of DEFAULT_TRUCKS) {
-      await pool.query(
-        `INSERT INTO trucks (truck_type_code, truck_no)
-         VALUES ($1, $2)
-         ON CONFLICT (truck_type_code, truck_no) DO NOTHING`,
-        [u.truck_type_code, u.truck_no]
-      );
+
+    // Migrasi otomatis data dari tabel lama truck_factors (jika masih ada), lalu hapus tabel truck_factors
+    const legacyCheck = await pool.query("SELECT to_regclass('public.truck_factors') AS tbl");
+    const hasLegacyTable = Boolean(legacyCheck.rows[0] && legacyCheck.rows[0].tbl);
+    if (hasLegacyTable) {
+      const legacyRows = (await pool.query("SELECT truck_type_code, material, factor FROM truck_factors")).rows;
+      for (const row of legacyRows) {
+        const fc = TRUCK_FACTOR_COLUMNS.find((c) => normVal(c.material) === normVal(row.material));
+        if (!fc || row.factor == null) continue;
+        await pool.query(
+          `UPDATE truck_types SET ${fc.col} = COALESCE(${fc.col}, $1) WHERE code = $2`,
+          [row.factor, row.truck_type_code]
+        );
+      }
+      await pool.query("DROP TABLE IF EXISTS truck_factors");
     }
-    for (const f of DEFAULT_TRUCK_FACTORS) {
-      await pool.query(
-        `INSERT INTO truck_factors (truck_type_code, material, factor)
-         VALUES ($1, $2, $3)
-         ON CONFLICT (truck_type_code, material) DO NOTHING`,
-        [f.truck_type_code, f.material, f.factor]
-      );
+
+    // Jika baru pertama kali menambah kolom tf_* ke database lama, isi nilai default yang masih kosong
+    if (!hadFactorCols && ttCnt > 0) {
+      for (const t of DEFAULT_TRUCK_TYPES) {
+        await pool.query(
+          `UPDATE truck_types SET
+             tf_oxide       = COALESCE(tf_oxide, $2),
+             tf_transisi    = COALESCE(tf_transisi, $3),
+             tf_transisi_2  = COALESCE(tf_transisi_2, $4),
+             tf_transisi_ug = COALESCE(tf_transisi_ug, $5),
+             tf_fresh       = COALESCE(tf_fresh, $6),
+             tf_fresh_2     = COALESCE(tf_fresh_2, $7),
+             tf_reclaim     = COALESCE(tf_reclaim, $8)
+           WHERE code = $1`,
+          [
+            t.code,
+            t.tf_oxide, t.tf_transisi, t.tf_transisi_2, t.tf_transisi_ug, t.tf_fresh, t.tf_fresh_2, t.tf_reclaim,
+          ]
+        );
+      }
+    }
+
+    const trCnt = (await pool.query("SELECT count(*)::int AS n FROM trucks")).rows[0].n;
+    if (trCnt === 0) {
+      for (const u of DEFAULT_TRUCKS) {
+        await pool.query(
+          `INSERT INTO trucks (truck_type_code, truck_no)
+           VALUES ($1, $2)
+           ON CONFLICT (truck_type_code, truck_no) DO NOTHING`,
+          [u.truck_type_code, u.truck_no]
+        );
+      }
     }
   } catch (e) {
-    console.error("Seed data master truk gagal:", e.message);
+    console.error("Seed/migrasi data master truk gagal:", e.message);
   }
 }
 
@@ -276,10 +366,12 @@ module.exports = {
   normSurveyScope,
   normProjectCode,
   resolveProjectCode,
+  TRUCK_FACTOR_COLUMNS,
   DEFAULT_TRUCK_TYPES,
   DEFAULT_TRUCKS,
   DEFAULT_TRUCK_FACTORS,
   DEFAULT_TRUCK_MASTER,
+  truckTypesToFactorList,
   buildTruckMasterIndex,
   canonicalTruckType,
   resolveTruckType,

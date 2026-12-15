@@ -250,11 +250,13 @@ function getTruckFactor(rawClass, rawUnit, material) {
   const matKey = norm(material);
   if (!codeCk || !matKey) return null;
 
-  const list = Array.isArray(masterTruckFactors) && masterTruckFactors.length ? masterTruckFactors : DEFAULT_TRUCK_FACTORS_FALLBACK;
+  const hasLoadedFromDb = Array.isArray(masterTruckTypes) && masterTruckTypes.length > 0;
+  const list = hasLoadedFromDb ? masterTruckFactors : DEFAULT_TRUCK_FACTORS_FALLBACK;
   const hit = list.find((f) => compactTruckKey(f.truck_type_code) === codeCk && norm(f.material) === matKey);
   if (hit && hit.factor != null && !Number.isNaN(Number(hit.factor))) {
     return Number(hit.factor);
   }
+  if (hasLoadedFromDb) return null;
   const fallbackHit = DEFAULT_TRUCK_FACTORS_FALLBACK.find(
     (f) => compactTruckKey(f.truck_type_code) === codeCk && norm(f.material) === matKey
   );
@@ -572,4 +574,146 @@ function populateAndApply4Filters(rows, ids) {
       (fShift === "ALL" || norm(r.shift) === norm(fShift)) &&
       (fTT === "ALL" || norm(r.truck_type) === norm(fTT))
   );
+}
+
+// ===== MODAL KONFIRMASI & INFORMASI CUSTOM (pengganti window.confirm / window.alert) =====
+function getOrCreateAppDialog() {
+  let backdrop = document.getElementById("app-dialog-modal");
+  if (backdrop) return backdrop;
+  backdrop = document.createElement("div");
+  backdrop.id = "app-dialog-modal";
+  backdrop.className = "modal-backdrop";
+  backdrop.innerHTML = `
+    <div class="modal-box" style="max-width:440px;">
+      <div class="modal-header">
+        <div class="modal-title-wrapper">
+          <div id="app-dlg-icon" class="modal-icon-box">
+            <svg class="icon-svg" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+          </div>
+          <div>
+            <h3 id="app-dlg-title" class="modal-title-text">Konfirmasi</h3>
+            <p id="app-dlg-sub" class="modal-subtitle-text"></p>
+          </div>
+        </div>
+        <button type="button" id="app-dlg-close" class="modal-close-btn" aria-label="Tutup">
+          <svg class="icon-svg" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body-content">
+        <p id="app-dlg-msg" class="text-sm text-main" style="margin:0;white-space:pre-line;line-height:1.55;"></p>
+      </div>
+      <div class="modal-footer" style="justify-content:flex-end;">
+        <div class="modal-footer-actions">
+          <button type="button" id="app-dlg-no" class="btn-outline">Batal</button>
+          <button type="button" id="app-dlg-yes" class="btn-primary">Ya, Lanjutkan</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(backdrop);
+  return backdrop;
+}
+
+function appConfirm(opts) {
+  const cfg = typeof opts === "string" ? { message: opts } : (opts || {});
+  return new Promise((resolve) => {
+    const backdrop = getOrCreateAppDialog();
+    const iconBox = document.getElementById("app-dlg-icon");
+    const titleEl = document.getElementById("app-dlg-title");
+    const subEl = document.getElementById("app-dlg-sub");
+    const msgEl = document.getElementById("app-dlg-msg");
+    const noBtn = document.getElementById("app-dlg-no");
+    const yesBtn = document.getElementById("app-dlg-yes");
+    const closeBtn = document.getElementById("app-dlg-close");
+
+    const isDanger = cfg.danger !== false;
+    titleEl.textContent = cfg.title || "Konfirmasi Hapus";
+    subEl.textContent = cfg.subtitle || "Pastikan tindakan ini sudah sesuai";
+    msgEl.textContent = cfg.message || "";
+    iconBox.style.backgroundColor = isDanger ? "var(--bad-bg)" : "var(--ac-soft)";
+    iconBox.style.color = isDanger ? "var(--bad)" : "var(--ac)";
+    iconBox.style.borderColor = isDanger ? "var(--bad-border)" : "rgba(217,83,30,0.25)";
+
+    noBtn.classList.remove("hidden");
+    noBtn.textContent = cfg.cancelText || "Batal";
+    yesBtn.textContent = cfg.confirmText || "Ya, Hapus";
+    yesBtn.style.backgroundColor = isDanger ? "var(--bad)" : "";
+    yesBtn.style.borderColor = isDanger ? "var(--bad)" : "";
+
+    let done = false;
+    const finish = (ans) => {
+      if (done) return;
+      done = true;
+      backdrop.classList.remove("flex");
+      noBtn.onclick = null;
+      yesBtn.onclick = null;
+      closeBtn.onclick = null;
+      backdrop.onclick = null;
+      document.removeEventListener("keydown", onKey);
+      resolve(ans);
+    };
+    const onKey = (e) => { if (e.key === "Escape") finish(false); };
+    noBtn.onclick = () => finish(false);
+    closeBtn.onclick = () => finish(false);
+    yesBtn.onclick = () => finish(true);
+    backdrop.onclick = (e) => { if (e.target === backdrop) finish(false); };
+    document.addEventListener("keydown", onKey);
+    backdrop.classList.add("flex");
+  });
+}
+
+function appAlert(opts) {
+  const cfg = typeof opts === "string" ? { message: opts } : (opts || {});
+  return new Promise((resolve) => {
+    const backdrop = getOrCreateAppDialog();
+    const iconBox = document.getElementById("app-dlg-icon");
+    const titleEl = document.getElementById("app-dlg-title");
+    const subEl = document.getElementById("app-dlg-sub");
+    const msgEl = document.getElementById("app-dlg-msg");
+    const noBtn = document.getElementById("app-dlg-no");
+    const yesBtn = document.getElementById("app-dlg-yes");
+    const closeBtn = document.getElementById("app-dlg-close");
+
+    const tone = cfg.tone || "info"; // "success" | "error" | "info"
+    titleEl.textContent = cfg.title || (tone === "error" ? "Terjadi Kesalahan" : tone === "success" ? "Berhasil" : "Informasi");
+    subEl.textContent = cfg.subtitle || "";
+    msgEl.textContent = cfg.message || "";
+
+    if (tone === "success") {
+      iconBox.style.backgroundColor = "var(--ok-bg)";
+      iconBox.style.color = "var(--ok)";
+      iconBox.style.borderColor = "var(--ok-border)";
+    } else if (tone === "error") {
+      iconBox.style.backgroundColor = "var(--bad-bg)";
+      iconBox.style.color = "var(--bad)";
+      iconBox.style.borderColor = "var(--bad-border)";
+    } else {
+      iconBox.style.backgroundColor = "var(--ac-soft)";
+      iconBox.style.color = "var(--ac)";
+      iconBox.style.borderColor = "rgba(217,83,30,0.25)";
+    }
+
+    noBtn.classList.add("hidden");
+    yesBtn.textContent = cfg.okText || "Tutup";
+    yesBtn.style.backgroundColor = "";
+    yesBtn.style.borderColor = "";
+
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      backdrop.classList.remove("flex");
+      yesBtn.onclick = null;
+      closeBtn.onclick = null;
+      backdrop.onclick = null;
+      document.removeEventListener("keydown", onKey);
+      resolve();
+    };
+    const onKey = (e) => { if (e.key === "Escape" || e.key === "Enter") finish(); };
+    yesBtn.onclick = finish;
+    closeBtn.onclick = finish;
+    backdrop.onclick = (e) => { if (e.target === backdrop) finish(); };
+    document.addEventListener("keydown", onKey);
+    backdrop.classList.add("flex");
+  });
 }

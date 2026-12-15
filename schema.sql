@@ -117,15 +117,29 @@ CREATE TABLE IF NOT EXISTS adjustment_runs (
   wmt numeric NOT NULL, dmt numeric NOT NULL,
   created_by text, created_at timestamptz DEFAULT now()
 );
--- [BARU] Master Tipe Truk (menghubungkan kode Input, nama Hauler Adjustment, dan kolom Class CSV timbangan)
+-- [UPDATE] Master Tipe Truk & Truck Factor (digabung 1 tabel: kode Input, Hauler, Class CSV 60T/40T/20T, Aliases, & Truck Factor per Material)
 CREATE TABLE IF NOT EXISTS truck_types (
   code text PRIMARY KEY,
   hauler_name text NOT NULL,
   wb_class text,
-  aliases text[] NOT NULL DEFAULT '{}'
+  aliases text[] NOT NULL DEFAULT '{}',
+  tf_oxide numeric(8,2),
+  tf_transisi numeric(8,2),
+  tf_transisi_2 numeric(8,2),
+  tf_transisi_ug numeric(8,2),
+  tf_fresh numeric(8,2),
+  tf_fresh_2 numeric(8,2),
+  tf_reclaim numeric(8,2)
 );
+ALTER TABLE truck_types ADD COLUMN IF NOT EXISTS tf_oxide numeric(8,2);
+ALTER TABLE truck_types ADD COLUMN IF NOT EXISTS tf_transisi numeric(8,2);
+ALTER TABLE truck_types ADD COLUMN IF NOT EXISTS tf_transisi_2 numeric(8,2);
+ALTER TABLE truck_types ADD COLUMN IF NOT EXISTS tf_transisi_ug numeric(8,2);
+ALTER TABLE truck_types ADD COLUMN IF NOT EXISTS tf_fresh numeric(8,2);
+ALTER TABLE truck_types ADD COLUMN IF NOT EXISTS tf_fresh_2 numeric(8,2);
+ALTER TABLE truck_types ADD COLUMN IF NOT EXISTS tf_reclaim numeric(8,2);
 
--- [BARU] Master Nomor Unit Truk per Tipe Truk (relasi FK ke truck_types)
+-- [BARU] Master Nomor Unit Truk per Tipe Truk (relasi FK 1:N ke truck_types)
 CREATE TABLE IF NOT EXISTS trucks (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   truck_type_code text NOT NULL REFERENCES truck_types(code) ON DELETE CASCADE,
@@ -136,27 +150,43 @@ CREATE TABLE IF NOT EXISTS trucks (
 CREATE INDEX IF NOT EXISTS idx_trucks_type ON trucks (truck_type_code);
 CREATE INDEX IF NOT EXISTS idx_trucks_no   ON trucks (truck_no);
 
--- [BARU] Library Truck Factor (Hauler x Type of Material) untuk Adjustment Sementara (Load x Truck Factor)
-CREATE TABLE IF NOT EXISTS truck_factors (
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  truck_type_code text NOT NULL REFERENCES truck_types(code) ON DELETE CASCADE,
-  material text NOT NULL,
-  factor numeric(8,2) NOT NULL,
-  UNIQUE (truck_type_code, material)
-);
-
--- [BARU] Data awal (seed) Master Tipe Truk, 106 Unit Truk, dan 15 nilai Truck Factor
-INSERT INTO truck_types (code, hauler_name, wb_class, aliases) VALUES
-  ('VOL',          'ADT VOLVO',    '60T',     ARRAY['VOL','ADT VOL','ADT VOLVO','60T','ADT 60T']),
-  ('CAT',          'ADT CAT',      '40T',     ARRAY['CAT','ADT CAT','40T','ADT 40T']),
-  ('DT AKM',       'DT AKM',       '20T',     ARRAY['DT AKM','AKM']),
-  ('DT FEED',      'DT FEED',      '20T',     ARRAY['DT FEED','FEED']),
-  ('DT UG',        'UT/DT UG',     '20T',     ARRAY['DT UG','DT UG/UT','UT/DT UG','DT UT','UG/UT','UG','20T']),
-  ('Wheel Loader', 'Wheel Loader', NULL,      ARRAY['WHEEL LOADER','WL'])
+-- [UPDATE] Data awal (seed) Master Tipe Truk + Truck Factor (1 tabel) dan 106 Unit Truk
+INSERT INTO truck_types (
+  code, hauler_name, wb_class, aliases,
+  tf_oxide, tf_transisi, tf_transisi_2, tf_transisi_ug, tf_fresh, tf_fresh_2, tf_reclaim
+) VALUES
+  ('VOL',          'ADT VOLVO',    '60T', ARRAY['VOL','ADT VOL','ADT VOLVO','60T','ADT 60T'],                NULL,  50.22, NULL,  NULL, NULL,  NULL,  NULL),
+  ('CAT',          'ADT CAT',      '40T', ARRAY['CAT','ADT CAT','40T','ADT 40T'],                            NULL,  37.21, 32.00, NULL, NULL,  NULL,  NULL),
+  ('DT AKM',       'DT AKM',       '20T', ARRAY['DT AKM','AKM'],                                             15.00, 21.00, 21.00, NULL, 25.00, 21.00, NULL),
+  ('DT FEED',      'DT FEED',      '20T', ARRAY['DT FEED','FEED'],                                           NULL,  20.00, 20.00, NULL, NULL,  NULL,  NULL),
+  ('DT UG',        'UT/DT UG',     '20T', ARRAY['DT UG','DT UG/UT','UT/DT UG','DT UT','UG/UT','UG','20T'],   NULL,  20.00, NULL,  NULL, NULL,  NULL,  NULL),
+  ('Wheel Loader', 'Wheel Loader', NULL,  ARRAY['WHEEL LOADER','WL'],                                        NULL,   5.70,  5.70, NULL,  6.00,  5.70, NULL)
 ON CONFLICT (code) DO UPDATE SET
-  hauler_name = EXCLUDED.hauler_name,
-  wb_class    = EXCLUDED.wb_class,
-  aliases     = EXCLUDED.aliases;
+  hauler_name    = EXCLUDED.hauler_name,
+  wb_class       = EXCLUDED.wb_class,
+  aliases        = EXCLUDED.aliases,
+  tf_oxide       = COALESCE(truck_types.tf_oxide,       EXCLUDED.tf_oxide),
+  tf_transisi    = COALESCE(truck_types.tf_transisi,    EXCLUDED.tf_transisi),
+  tf_transisi_2  = COALESCE(truck_types.tf_transisi_2,  EXCLUDED.tf_transisi_2),
+  tf_transisi_ug = COALESCE(truck_types.tf_transisi_ug, EXCLUDED.tf_transisi_ug),
+  tf_fresh       = COALESCE(truck_types.tf_fresh,       EXCLUDED.tf_fresh),
+  tf_fresh_2     = COALESCE(truck_types.tf_fresh_2,     EXCLUDED.tf_fresh_2),
+  tf_reclaim     = COALESCE(truck_types.tf_reclaim,     EXCLUDED.tf_reclaim);
+
+-- Migrasi otomatis jika tabel lama truck_factors masih ada di database, lalu hapus tabel lama
+DO $$ BEGIN
+  IF to_regclass('public.truck_factors') IS NOT NULL THEN
+    UPDATE truck_types tt SET
+      tf_oxide       = COALESCE((SELECT factor FROM truck_factors f WHERE f.truck_type_code = tt.code AND lower(trim(f.material)) = 'oxide' LIMIT 1), tt.tf_oxide),
+      tf_transisi    = COALESCE((SELECT factor FROM truck_factors f WHERE f.truck_type_code = tt.code AND lower(trim(f.material)) = 'transisi' LIMIT 1), tt.tf_transisi),
+      tf_transisi_2  = COALESCE((SELECT factor FROM truck_factors f WHERE f.truck_type_code = tt.code AND lower(trim(f.material)) = 'transisi 2' LIMIT 1), tt.tf_transisi_2),
+      tf_transisi_ug = COALESCE((SELECT factor FROM truck_factors f WHERE f.truck_type_code = tt.code AND lower(trim(f.material)) = 'transisi ug' LIMIT 1), tt.tf_transisi_ug),
+      tf_fresh       = COALESCE((SELECT factor FROM truck_factors f WHERE f.truck_type_code = tt.code AND lower(trim(f.material)) = 'fresh' LIMIT 1), tt.tf_fresh),
+      tf_fresh_2     = COALESCE((SELECT factor FROM truck_factors f WHERE f.truck_type_code = tt.code AND lower(trim(f.material)) = 'fresh 2' LIMIT 1), tt.tf_fresh_2),
+      tf_reclaim     = COALESCE((SELECT factor FROM truck_factors f WHERE f.truck_type_code = tt.code AND lower(trim(f.material)) = 'reclaim' LIMIT 1), tt.tf_reclaim);
+    DROP TABLE truck_factors;
+  END IF;
+END $$;
 
 INSERT INTO trucks (truck_type_code, truck_no) VALUES
   -- ADT VOLVO (VOL / 60T) - 12 unit
@@ -200,24 +230,6 @@ INSERT INTO trucks (truck_type_code, truck_no) VALUES
   ('DT FEED','DT 65 AKM'),('DT FEED','DT 66 AKM'),('DT FEED','DT 67 AKM'),
   ('DT FEED','DT 68 AKM'),('DT FEED','DT 69 AKM')
 ON CONFLICT (truck_type_code, truck_no) DO NOTHING;
-
-INSERT INTO truck_factors (truck_type_code, material, factor) VALUES
-  ('DT AKM',       'Oxide',      15.00),
-  ('DT AKM',       'Transisi',   21.00),
-  ('DT AKM',       'Fresh',      25.00),
-  ('DT AKM',       'Transisi 2', 21.00),
-  ('DT AKM',       'Fresh 2',    21.00),
-  ('Wheel Loader', 'Transisi',    5.70),
-  ('Wheel Loader', 'Fresh',       6.00),
-  ('Wheel Loader', 'Transisi 2',  5.70),
-  ('Wheel Loader', 'Fresh 2',     5.70),
-  ('DT FEED',      'Transisi',   20.00),
-  ('DT FEED',      'Transisi 2', 20.00),
-  ('CAT',          'Transisi',   37.21),
-  ('CAT',          'Transisi 2', 32.00),
-  ('VOL',          'Transisi',   50.22),
-  ('DT UG',        'Transisi',   20.00)
-ON CONFLICT (truck_type_code, material) DO NOTHING;
 
 -- [BARU] Seed awal daftar pilihan form (options) agar langsung tampil lengkap di pgAdmin (aman jika sudah pernah diedit)
 INSERT INTO options (list_key, value, sort) VALUES
@@ -279,5 +291,4 @@ ALTER TABLE IF EXISTS adjust_presets OWNER TO app_user;
 ALTER TABLE IF EXISTS adjustment_runs OWNER TO app_user;
 ALTER TABLE IF EXISTS truck_types OWNER TO app_user;
 ALTER TABLE IF EXISTS trucks OWNER TO app_user;
-ALTER TABLE IF EXISTS truck_factors OWNER TO app_user;
 ALTER TABLE IF EXISTS lgsp_weekly_surveys OWNER TO app_user;

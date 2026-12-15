@@ -429,7 +429,14 @@
   }
 
   async function deleteSpRow(id) {
-    if (!isAdminRole() || !selected || !confirm("Yakin ingin menghapus data stockpile ini?")) return;
+    if (!isAdminRole() || !selected) return;
+    const ok = await ocConfirm({
+      title: "Hapus Data Stockpile?",
+      message: "Data retase stockpile yang dipilih akan dihapus permanen dari database.",
+      confirmText: "Ya, Hapus",
+      danger: true,
+    });
+    if (!ok) return;
     const msgEl = el("spAdmMsg");
     if (msgEl) msgEl.textContent = "Menghapus…";
     try {

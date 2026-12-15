@@ -9,7 +9,10 @@
   }
 
   // 2. Operator mencoba buka halaman Admin -> kembalikan ke Beranda
-  if ((path === "/admin" || path === "/admin.html") && role !== "admin") {
+  if (
+    (path === "/admin" || path === "/admin.html" || path === "/truck" || path === "/truck.html") &&
+    role !== "admin"
+  ) {
     location.replace("/");
     return;
   }
@@ -60,7 +63,7 @@
   // 3. Atur tampilan Navbar setelah halaman siap
   document.addEventListener("DOMContentLoaded", function () {
     if (role !== "admin") {
-      document.querySelectorAll('nav a[href="/admin"], nav a[href="/admin.html"]').forEach(function (el) {
+      document.querySelectorAll('nav a[href="/admin"], nav a[href="/admin.html"], nav a[href="/truck"], nav a[href="/truck.html"]').forEach(function (el) {
         el.style.display = "none";
       });
     }

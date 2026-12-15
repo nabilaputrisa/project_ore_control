@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Kelola Data Truk – Ore Control</title>
+<link rel="stylesheet" href="/css/style.css?v=13" />
+<style>
+  .tm-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px; }
+  .tm-head h1 { margin:4px 0 4px; }
+  .tm-actions { display:flex; flex-wrap:wrap; gap:8px; }
+  .tm-kpi-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin:0 0 16px; }
+  .tm-kpi { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 15px; box-shadow:var(--shadow); }
+  .tm-kpi small { display:block; color:var(--tx2); font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; }
+  .tm-kpi b { display:block; margin-top:4px; font-size:1.35rem; font-variant-numeric:tabular-nums; }
+  .tm-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+  .tm-filters { display:flex; flex-wrap:wrap; align-items:center; gap:8px; flex:1; justify-content:flex-end; }
+  .tm-filters input, .tm-filters select { width:auto; min-width:190px; min-height:38px; padding:6px 10px; font-size:0.88rem; }
+  .tm-pill { display:inline-block; padding:2px 8px; border-radius:6px; font-size:0.75rem; font-weight:700; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; background:var(--ac-soft); color:var(--ac); }
+  .tm-pill.ok { background:rgba(21,128,61,0.12); color:var(--ok); }
+  .tm-pill.off { background:var(--card2); color:var(--tx2); border:1px solid var(--line); }
+  .tm-btn-sm { padding:5px 10px; min-height:30px; font-size:0.8rem; }
+  .tm-factor-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(125px, 1fr)); gap:10px; margin-top:10px; }
+  .tm-section-sep { border-top:1px solid var(--line); margin-top:14px; padding-top:12px; }
+  .tm-alias-cell { white-space:normal !important; min-width:140px; max-width:220px; color:var(--tx2); font-size:0.8rem; }
+  .tm-mdl-wide { max-width:660px; max-height:90vh; overflow-y:auto; }
+</style>
+<script>
+/* Tema gelap/terang */
+(function(){var K="oc_theme",r=document.documentElement;
+function get(){try{return localStorage.getItem(K)}catch(e){return null}}
+function sys(){return window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}
+function apply(t){r.setAttribute("data-theme",t);var b=document.getElementById("themeBtn");
+ if(b){b.setAttribute("aria-label",t==="dark"?"Ganti ke tema terang":"Ganti ke tema gelap")}}
+apply(get()||sys());
+document.addEventListener("DOMContentLoaded",function(){apply(get()||sys());var b=document.getElementById("themeBtn");
+ if(b)b.onclick=function(){var n=r.getAttribute("data-theme")==="dark"?"light":"dark";try{localStorage.setItem(K,n)}catch(e){}apply(n)}});
+window.addEventListener("pageshow",function(){apply(get()||sys())});
+window.addEventListener("storage",function(e){if(e.key===K)apply(get()||sys())});
+})();
+</script>
+<script src="/js/auth.js?v=3"></script>
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <a class="brand" href="/"><div class="logo"><img src="/img/logo.png" alt="CPM" onerror="this.parentNode.classList.add('txt');this.replaceWith('CPM')"></div><div><b>PT. CITRA PALU MINERALS</b><small>ORE CONTROL MANAGEMENT SYSTEM</small></div></a>
+  <nav class="nav">
+    <a href="/">Beranda</a>
+    <a href="/input">Input Lapangan</a>
+    <a href="/stockpile">Input Stockpile</a>
+    <a href="/admin">Tambah Form</a>
+    <a href="/truck" class="on">Kelola Data Truk</a>
+  </nav>
+  <div class="actions">
+    <a class="login" id="logoutBtn" href="/login" aria-label="Keluar"><span>Keluar</span></a>
+    <button class="theme-btn" id="themeBtn" type="button" aria-label="Ganti tema">
+      <svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </div>
+</div></header>
+
+<main style="max-width:1160px;">
+  <section id="tmPanel" hidden>
+    <div class="tm-head">
+      <div>
+        <h1>Kelola Data Truk</h1>
+        <p class="hint" style="margin:0;">Kelola 1 tabel master <code>truck_types</code> (Tipe Truk, Class 60T/40T/20T, Aliases, &amp; Truck Factor per Material) serta Daftar Nomor Unit (<code>trucks</code>). Perubahan otomatis tersinkron ke form Input &amp; Aplikasi Pengolahan.</p>
+      </div>
+      <div class="tm-actions">
+        <button type="button" id="addTypeBtn" class="pri">+ Tambah Tipe Truk</button>
+        <button type="button" id="addUnitBtn">+ Tambah Unit Truk</button>
+      </div>
+    </div>
+
+    <div class="err" id="tmMsg" style="margin-bottom:10px;"></div>
+
+    <div class="tm-kpi-grid">
+      <div class="tm-kpi">
+        <small>Total Tipe Truk</small>
+        <b id="kpiTypes">0</b>
+      </div>
+      <div class="tm-kpi">
+        <small>Unit Truk Aktif</small>
+        <b id="kpiUnits" style="color:var(--ok);">0</b>
+      </div>
+      <div class="tm-kpi">
+        <small>Truck Factor Terisi</small>
+        <b id="kpiFactors" style="color:var(--ac);">0</b>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="tm-toolbar">
+        <div class="tabs" style="margin:0;">
+          <button type="button" id="tabTypes" class="pri">Tipe Truk &amp; Truck Factor <span class="badge" id="cntTypes">0</span></button>
+          <button type="button" id="tabUnits">Daftar Nomor Unit <span class="badge" id="cntUnits">0</span></button>
+        </div>
+
+        <div class="tm-filters">
+          <select id="unitTypeFilter" hidden>
+            <option value="ALL">Semua Tipe Truk</option>
+          </select>
+          <input type="text" id="tmSearch" placeholder="Cari kode, hauler, class, unit..." />
+        </div>
+      </div>
+
+      <!-- TAB 1: TIPE TRUK & TRUCK FACTOR (1 TABEL truck_types) -->
+      <div id="panelTypes">
+        <div class="tblwrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Kode</th>
+                <th>Nama Hauler</th>
+                <th>Class</th>
+                <th class="num">Unit</th>
+                <th class="num">Oxide</th>
+                <th class="num">Transisi</th>
+                <th class="num">Transisi 2</th>
+                <th class="num">Transisi UG</th>
+                <th class="num">Fresh</th>
+                <th class="num">Fresh 2</th>
+                <th class="num">Reclaim</th>
+                <th>Aliases (CSV)</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="typesBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 2: DAFTAR NOMOR UNIT (TABEL trucks) -->
+      <div id="panelUnits" hidden>
+        <div class="tblwrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th style="width:50px;">No</th>
+                <th>Kode Tipe</th>
+                <th>Nama Hauler</th>
+                <th>Class</th>
+                <th>Nomor Unit</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="unitsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL TAMBAH / EDIT TIPE TRUK & TRUCK FACTOR -->
+    <div class="mdl" id="typeModal" hidden>
+      <div class="card mdl-card tm-mdl-wide" role="dialog" aria-modal="true" aria-labelledby="typeModalTitle">
+        <h3 id="typeModalTitle">Tambah Tipe Truk &amp; Truck Factor</h3>
+        <p>Atur identitas truk (Class 60T/40T/20T, Aliases) dan angka Truck Factor per jenis material. Kosongkan jika tidak berlaku.</p>
+
+        <div class="grid">
+          <div class="f">
+            <label for="fCode">Kode Tipe Truk (PK) <span class="req">*</span></label>
+            <input type="text" id="fCode" placeholder="mis. VOL, CAT, DT AKM" />
+          </div>
+          <div class="f">
+            <label for="fHauler">Nama Hauler <span class="req">*</span></label>
+            <input type="text" id="fHauler" placeholder="mis. ADT VOLVO, ADT CAT" />
+          </div>
+          <div class="f">
+            <label for="fClass">Class Timbangan (CSV)</label>
+            <input type="text" id="fClass" placeholder="mis. 60T, 40T, 20T" />
+          </div>
+          <div class="f">
+            <label for="fAliases">Aliases (pisahkan koma)</label>
+            <input type="text" id="fAliases" placeholder="mis. VOL, ADT VOLVO, 60T" />
+          </div>
+        </div>
+
+        <div class="tm-section-sep">
+          <label style="margin-bottom:2px;">Truck Factor per Type of Material (Ton / Load)</label>
+          <div class="tm-factor-grid">
+            <div class="f"><label for="fTfOxide">Oxide</label><input type="number" step="0.01" min="0" id="fTfOxide" placeholder="-" /></div>
+            <div class="f"><label for="fTfTransisi">Transisi</label><input type="number" step="0.01" min="0" id="fTfTransisi" placeholder="-" /></div>
+            <div class="f"><label for="fTfTransisi2">Transisi 2</label><input type="number" step="0.01" min="0" id="fTfTransisi2" placeholder="-" /></div>
+            <div class="f"><label for="fTfTransisiUg">Transisi UG</label><input type="number" step="0.01" min="0" id="fTfTransisiUg" placeholder="-" /></div>
+            <div class="f"><label for="fTfFresh">Fresh</label><input type="number" step="0.01" min="0" id="fTfFresh" placeholder="-" /></div>
+            <div class="f"><label for="fTfFresh2">Fresh 2</label><input type="number" step="0.01" min="0" id="fTfFresh2" placeholder="-" /></div>
+            <div class="f"><label for="fTfReclaim">Reclaim</label><input type="number" step="0.01" min="0" id="fTfReclaim" placeholder="-" /></div>
+          </div>
+        </div>
+
+        <div class="err" id="typeModalErr"></div>
+        <div class="bar">
+          <button type="button" id="typeCancelBtn">Batal</button>
+          <button type="button" id="typeSaveBtn" class="pri">Simpan Data</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL TAMBAH / EDIT NOMOR UNIT TRUK -->
+    <div class="mdl" id="unitModal" hidden>
+      <div class="card mdl-card" role="dialog" aria-modal="true" aria-labelledby="unitModalTitle" style="max-width:460px;">
+        <h3 id="unitModalTitle">Tambah Nomor Unit Truk</h3>
+        <p>Daftarkan nomor unit truk pada Tipe Truk yang sesuai.</p>
+
+        <div class="col" style="grid-template-columns:1fr;">
+          <div class="f">
+            <label for="uType">Tipe Truk <span class="req">*</span></label>
+            <select id="uType"></select>
+          </div>
+          <div class="f">
+            <label for="uNo">Nomor Unit Truk <span class="req">*</span></label>
+            <input type="text" id="uNo" placeholder="mis. TD 9195 atau DT 70 AKM" />
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;margin:4px 0 0;cursor:pointer;color:var(--tx);">
+            <input type="checkbox" id="uActive" checked />
+            <span>Unit Aktif (tampil di pilihan Input &amp; Validasi)</span>
+          </label>
+        </div>
+
+        <div class="err" id="unitModalErr"></div>
+        <div class="bar">
+          <button type="button" id="unitCancelBtn">Batal</button>
+          <button type="button" id="unitSaveBtn" class="pri">Simpan Unit</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL KONFIRMASI HAPUS (Tipe Truk / Unit Truk) -->
+    <div class="mdl" id="delConfirmModal" hidden>
+      <div class="card mdl-card" role="dialog" aria-modal="true" aria-labelledby="delConfirmTitle">
+        <h3 id="delConfirmTitle">Hapus Data?</h3>
+        <p id="delConfirmDesc"></p>
+        <p id="delConfirmWarn" style="color:var(--bad);font-weight:600;" hidden></p>
+        <div class="err" id="delConfirmErr"></div>
+        <div class="bar">
+          <button type="button" id="delConfirmNo">Batal</button>
+          <button type="button" class="danger" id="delConfirmYes">Ya, Hapus</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="/js/api.js?v=2"></script>
+  <script src="/js/truck.js?v=2"></script>
+</main>
+<script>
+(function(){function m(e){e.classList.toggle("ok",/^\s*\u2713/.test(e.textContent))}
+document.querySelectorAll(".err").forEach(function(e){m(e);new MutationObserver(function(){m(e)}).observe(e,{childList:true,characterData:true,subtree:true})})})();
+</script>
+</body>
+</html>

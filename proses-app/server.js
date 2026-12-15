@@ -14,6 +14,7 @@ const {
   DEFAULT_TRUCK_TYPES,
   DEFAULT_TRUCKS,
   DEFAULT_TRUCK_FACTORS,
+  truckTypesToFactorList,
   buildTruckMasterIndex,
   canonicalTruckType,
   resolveTruckType,
@@ -109,7 +110,7 @@ async function ensureLgspSurveySchema(dbPool) {
 }
 
 async function start() {
-  // Pastikan tabel master truck_types, trucks, truck_factors, dan lgsp_weekly_surveys tersedia otomatis
+  // Pastikan tabel master truck_types (termasuk Truck Factor), trucks, dan lgsp_weekly_surveys tersedia otomatis
   await ensureTruckMasterSchema(pool);
   await ensureLgspSurveySchema(pool);
   const app = express();
@@ -117,14 +118,23 @@ async function start() {
   app.use(express.static(__dirname + "/public"));
   app.use(express.json());
 
-  // Master Truk & Library Truck Factor
+  // Master Truk & Truck Factor (dibaca dari 1 tabel terpadu truck_types + relasi 1:N ke trucks)
   app.get("/api/truck-master", wrap(async (req, res) => {
     try {
-      const [truckTypes, trucks, truckFactors] = await Promise.all([
-        q("select code, hauler_name, wb_class, aliases from truck_types order by code"),
+      const [truckTypes, trucks] = await Promise.all([
+        q(`select code, hauler_name, wb_class, aliases,
+                  tf_oxide::float as tf_oxide,
+                  tf_transisi::float as tf_transisi,
+                  tf_transisi_2::float as tf_transisi_2,
+                  tf_transisi_ug::float as tf_transisi_ug,
+                  tf_fresh::float as tf_fresh,
+                  tf_fresh_2::float as tf_fresh_2,
+                  tf_reclaim::float as tf_reclaim
+           from truck_types
+           order by case code when 'VOL' then 1 when 'CAT' then 2 when 'DT AKM' then 3 when 'DT FEED' then 4 when 'DT UG' then 5 when 'Wheel Loader' then 6 else 99 end, code`),
         q("select id, truck_type_code, truck_no, is_active from trucks where is_active = true order by truck_type_code, id"),
-        q("select id, truck_type_code, material, factor::float as factor from truck_factors order by truck_type_code, material"),
       ]);
+      const truckFactors = truckTypesToFactorList(truckTypes);
       res.json({ truckTypes, trucks, truckFactors });
     } catch (e) {
       res.json({

@@ -945,9 +945,14 @@ async function deleteLgspWeeklySurvey() {
   const target = savedList.find((x) => x.id === idStr);
   if (!target) return;
 
-  if (!confirm(`Hapus data survey ${scope} periode ${formatPeriodRangeLabel(target.week_start, target.week_end)} dari database?`)) {
-    return;
-  }
+  const ok = await appConfirm({
+    title: `Hapus Data Survey ${scope}?`,
+    subtitle: `Periode ${formatPeriodRangeLabel(target.week_start, target.week_end)}`,
+    message: `Data survey ${scope} periode ${formatPeriodRangeLabel(target.week_start, target.week_end)} akan dihapus dari database.`,
+    confirmText: "Ya, Hapus",
+    danger: true,
+  });
+  if (!ok) return;
 
   const btn = document.getElementById("adj-lgsp-delete-btn");
   if (btn) btn.disabled = true;
@@ -1071,7 +1076,7 @@ function renderAdjustmentSementaraPage() {
       const tonHtml =
         r.tonnage_temp != null
           ? `<span class="font-semibold">${fmtTon(r.tonnage_temp)}</span>`
-          : `<span class="text-red" title="Truck Factor belum tersedia di tabel truck_factors">-</span>`;
+          : `<span class="text-red" title="Truck Factor belum diisi di menu Kelola Data Truk (Admin Input)">-</span>`;
 
       return `
         <tr>

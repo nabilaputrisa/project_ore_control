@@ -255,7 +255,13 @@
       del.onclick = async () => {
         const k = activeKey;
         if (!k) return;
-        if (!confirm(`Yakin ingin menghapus seluruh daftar "${nameOf(k)}"?`)) return;
+        const ok = await ocConfirm({
+          title: "Hapus Daftar Pilihan?",
+          message: `Seluruh isi daftar "${nameOf(k)}" akan dihapus dari database.`,
+          confirmText: "Ya, Hapus",
+          danger: true,
+        });
+        if (!ok) return;
 
         async function wipe(key) {
           if (typeof db !== "undefined" && db) await db.from("options").delete().eq("list_key", key);
@@ -463,7 +469,16 @@
       if (!box) return;
       box.addEventListener("click", async (e) => {
         const btn = e.target.closest("[data-del-id]");
-        if (!btn || !confirm("Hapus nama ini?")) return;
+        if (!btn) return;
+        const row = btn.closest(".ol-row");
+        const label = row && row.querySelector("b") ? row.querySelector("b").textContent.trim() : "nama ini";
+        const ok = await ocConfirm({
+          title: "Hapus Nama Personel?",
+          message: `Hapus "${label}" dari daftar?`,
+          confirmText: "Ya, Hapus",
+          danger: true,
+        });
+        if (!ok) return;
 
         const { error } = await db.from(btn.dataset.delTbl).delete().eq("id", btn.dataset.delId);
         if (error) {
