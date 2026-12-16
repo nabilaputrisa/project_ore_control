@@ -261,7 +261,7 @@ function renderValidasi2AndSubpages() {
 
   if (wbStatusEl && !wbStatusEl.dataset.customMsg) {
     const wbDateCount = new Set(masterDataWeighbridge.map((r) => s(r.date).trim()).filter(Boolean)).size;
-    wbStatusEl.textContent = `Data Timbangan tersimpan di server: ${masterDataWeighbridge.length} baris (${wbDateCount} tanggal).`;
+    wbStatusEl.textContent = `Data Timbangan tersimpan: ${masterDataWeighbridge.length} baris (${wbDateCount} tanggal).`;
   }
 
   const { rompadGroups: allRompadGroups, lgspGroups: allLgspGroups } = getStage2Reconciled();
@@ -749,7 +749,7 @@ async function handleWeighbridgeUpload(event) {
     }
     if (statusEl) {
       statusEl.dataset.customMsg = "1";
-      statusEl.textContent = `Membaca "${file.name}" di browser (belum disimpan ke server)...`;
+      statusEl.textContent = `Membaca "${file.name}" di browser (belum di-backup)...`;
     }
 
     const buf = await file.arrayBuffer();
@@ -821,7 +821,7 @@ async function saveWeighbridgeToServer() {
   if (!pendingWeighbridgeFile) {
     await appAlert({
       title: "Belum Ada File Timbangan",
-      message: "Silakan pilih/unggah file CSV atau XLSX weighbridge terlebih dahulu sebelum menyimpan.",
+      message: "Silakan pilih/unggah file CSV atau XLSX weighbridge terlebih dahulu sebelum melakukan backup.",
       tone: "info",
     });
     return;
@@ -835,11 +835,11 @@ async function saveWeighbridgeToServer() {
   try {
     if (saveBtn) {
       saveBtn.disabled = true;
-      saveBtn.textContent = "Menyimpan...";
+      saveBtn.textContent = "Mem-backup...";
     }
     if (statusEl) {
       statusEl.dataset.customMsg = "1";
-      statusEl.textContent = `Menyimpan "${file.name}" ke server...`;
+      statusEl.textContent = `Mem-backup "${file.name}" ke data...`;
     }
 
     const previewSel = document.getElementById("wb-preview-date-select");
@@ -880,30 +880,30 @@ async function saveWeighbridgeToServer() {
       const keptDates = Array.isArray(data.tanggal_terlindungi) && data.tanggal_terlindungi.length
         ? ` • ${data.tanggal_terlindungi.length} tanggal sudah MATCH dipertahankan.`
         : "";
-      statusEl.textContent = `Tersimpan "${file.name}": ${data.masuk || 0} baris masuk${skipInfo}. Total di server: ${masterDataWeighbridge.length} baris.${keptDates}`;
+      statusEl.textContent = `Ter-backup "${file.name}": ${data.masuk || 0} baris masuk${skipInfo}. Total data: ${masterDataWeighbridge.length} baris.${keptDates}`;
     }
 
     const skipMsg = data.dilewati
       ? `\nDilewati: ${data.dilewati} baris (${(data.contoh_dilewati || []).join(", ")})`
       : "";
     const keptMsg = Array.isArray(data.tanggal_terlindungi) && data.tanggal_terlindungi.length
-      ? `\n${data.tanggal_terlindungi.length} tanggal sudah MATCH di server sehingga tidak ditimpa.`
+      ? `\n${data.tanggal_terlindungi.length} tanggal sudah MATCH sehingga tidak ditimpa.`
       : "";
     await appAlert({
-      title: "Data Timbangan Tersimpan",
+      title: "Backup Data Timbangan Berhasil",
       subtitle: file.name,
-      message: `Berhasil disimpan ke server: ${data.masuk || 0} baris masuk.${skipMsg}${keptMsg}`,
+      message: `Berhasil backup ke data: ${data.masuk || 0} baris masuk.${skipMsg}${keptMsg}`,
       tone: "success",
     });
   } catch (err) {
-    console.error("Gagal simpan weighbridge:", err);
+    console.error("Gagal backup weighbridge:", err);
     if (statusEl) {
       statusEl.dataset.customMsg = "1";
-      statusEl.textContent = `Gagal simpan "${file.name}": ${err.message}`;
+      statusEl.textContent = `Gagal backup "${file.name}": ${err.message}`;
     }
     await appAlert({
-      title: "Gagal Simpan Weighbridge",
-      message: err.message || "Terjadi kesalahan saat menyimpan data.",
+      title: "Gagal Backup Weighbridge",
+      message: err.message || "Terjadi kesalahan saat mem-backup data.",
       tone: "error",
     });
   } finally {
@@ -928,8 +928,8 @@ async function discardLocalWeighbridge() {
 async function clearServerWeighbridge() {
   const ok = await appConfirm({
     title: "Hapus Semua Data Timbangan?",
-    subtitle: "Data weighbridge di server",
-    message: "Seluruh data timbangan (weighbridge) yang tersimpan di server akan dihapus permanen.",
+    subtitle: "Data weighbridge tersimpan",
+    message: "Seluruh data timbangan (weighbridge) yang tersimpan akan dihapus permanen.",
     confirmText: "Ya, Hapus Semua",
     danger: true,
   });

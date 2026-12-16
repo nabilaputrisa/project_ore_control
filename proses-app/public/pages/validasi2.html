@@ -66,18 +66,18 @@
       <button id="wb-upload-btn" type="button" onclick="document.getElementById('wb-file-input').click()" class="btn-primary text-xs">
         Impor Weighbridge (CSV/XLSX)
       </button>
-      <div id="wb-preview-date-box" class="filter-box hidden" title="Pilih tanggal yang akan disimpan ke server">
-        <span class="text-xs text-muted">Simpan Tgl:</span>
+      <div id="wb-preview-date-box" class="filter-box hidden" title="Pilih tanggal yang akan di-backup">
+        <span class="text-xs text-muted">Backup Tgl:</span>
         <select id="wb-preview-date-select" onchange="onWeighbridgePreviewDateChange()" class="select-dropdown"></select>
       </div>
       <button id="wb-save-btn" type="button" onclick="saveWeighbridgeToServer()" class="btn-secondary text-xs hidden">
-        Simpan ke Server
+        Backup ke Data
       </button>
       <button id="wb-discard-btn" type="button" onclick="discardLocalWeighbridge()" class="btn-outline text-xs hidden">
         Batal Preview
       </button>
       <button id="wb-clear-btn" type="button" onclick="clearServerWeighbridge()" class="btn-outline text-xs text-red">
-        Hapus Data Server
+        Hapus Data
       </button>
       <button type="button" onclick="switchPage('adjustment')" class="btn-primary text-xs">
         <span>Proses Adjustment &rarr;</span>
