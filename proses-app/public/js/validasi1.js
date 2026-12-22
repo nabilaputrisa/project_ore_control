@@ -409,7 +409,7 @@ function renderValidasi1Page() {
   if (!body) return;
 
   const isDetail = v1ViewMode === "detail";
-  const colCount = isDetail ? 12 : 13;
+  const colCount = isDetail ? 11 : 12;
 
   if (head) {
     if (isDetail) {
@@ -425,7 +425,6 @@ function renderValidasi1Page() {
         <th class="py-3.5 px-3 text-center">Load Stk</th>
         <th class="py-3.5 px-3 text-center">Status Validasi</th>
         <th class="py-3.5 px-3 text-red font-bold">Error Report</th>
-        <th class="py-3.5 px-3 text-center">Aksi</th>
       </tr>`;
     } else {
       head.innerHTML = `<tr>
@@ -441,7 +440,6 @@ function renderValidasi1Page() {
         <th class="py-3.5 px-3 text-center">Load Stk</th>
         <th class="py-3.5 px-3 text-center">Status Validasi</th>
         <th class="py-3.5 px-3 text-red font-bold">Error Report</th>
-        <th class="py-3.5 px-3 text-center">Aksi</th>
       </tr>`;
     }
   }
@@ -569,9 +567,6 @@ function renderValidasi1Page() {
             <td class="py-3 px-3 text-center font-mono">${loadStkHtml}</td>
             <td class="py-3 px-3 text-center">${badgeHtml}</td>
             <td class="py-3 px-3 text-red text-xs">${isMismatch ? esc(r.error_report) : "-"}</td>
-            <td class="py-3 px-3 text-center">
-              <button type="button" onclick="runValidasiTahap1()" class="btn-outline text-xs">Validasi Ulang</button>
-            </td>
           </tr>
         `;
       }
@@ -602,9 +597,6 @@ function renderValidasi1Page() {
           <td class="py-3 px-3 text-center font-mono">${loadStkHtml}</td>
           <td class="py-3 px-3 text-center">${badgeHtml}</td>
           <td class="py-3 px-3 text-red text-xs" style="white-space:normal;min-width:180px;">${isMismatch ? esc(r.error_report) : "-"}</td>
-          <td class="py-3 px-3 text-center">
-            <button type="button" onclick="runValidasiTahap1()" class="btn-outline text-xs">Validasi Ulang</button>
-          </td>
         </tr>
       `;
     })

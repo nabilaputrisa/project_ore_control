@@ -567,17 +567,44 @@
     $("entForm").scrollIntoView({ behavior: "smooth" });
   }
 
+  async function deleteEntryRow(id) {
+    if (!cur) return;
+    const ok = await ocConfirm({
+      title: "Hapus Data Lapangan?",
+      message: "Data retase lapangan yang dipilih akan dihapus permanen dari database.",
+      confirmText: "Ya, Hapus",
+      danger: true,
+    });
+    if (!ok) return;
+    $("relMsg").textContent = "Menghapus…";
+    try {
+      const { error } = await db.from("entries").delete().eq("id", id);
+      if (error) throw new Error(error.message || "Gagal menghapus data.");
+      if (editingEntry && String(editingEntry.id) === String(id)) cancelEditEntry();
+      await loadEntries();
+      $("relMsg").textContent = "✓ Data lapangan berhasil dihapus.";
+    } catch (e) {
+      $("relMsg").textContent = "✗ " + (e.message || "Gagal menghapus data.");
+    }
+  }
+
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-edit]");
-    if (!b) return;
-    const r = allRows().find((x) => String(x.id) === b.dataset.edit);
-    if (!r) { $("relMsg").textContent = "⚠ Data tidak ditemukan untuk id " + b.dataset.edit; return; }
-    try {
-      startEditEntry(r);
-    } catch (err) {
-      console.error(err);
-      setTab("add");
-      $("entErr").textContent = "⚠ Gagal membuka edit: " + err.message;
+    if (b) {
+      const r = allRows().find((x) => String(x.id) === b.dataset.edit);
+      if (!r) { $("relMsg").textContent = "⚠ Data tidak ditemukan untuk id " + b.dataset.edit; return; }
+      try {
+        startEditEntry(r);
+      } catch (err) {
+        console.error(err);
+        setTab("add");
+        $("entErr").textContent = "⚠ Gagal membuka edit: " + err.message;
+      }
+      return;
+    }
+    const d = e.target.closest("[data-del]");
+    if (d) {
+      deleteEntryRow(d.dataset.del);
     }
   });
 
@@ -692,10 +719,13 @@
     frag.querySelector(".c-op").textContent = r.operator || "";
 
     const btn = frag.querySelector("[data-edit]");
+    const delBtn = frag.querySelector("[data-del]");
     if (r._p) {
-      btn.remove();
+      if (btn) btn.remove();
+      if (delBtn) delBtn.remove();
     } else {
-      btn.dataset.edit = String(r.id);
+      if (btn) btn.dataset.edit = String(r.id);
+      if (delBtn) delBtn.dataset.del = String(r.id);
     }
     return frag;
   }

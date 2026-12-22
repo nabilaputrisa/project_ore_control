@@ -9,10 +9,9 @@
   let orelines = [], selected = null;
   let selMon = ""; // "" = belum pilih bulan; "0".."11" = Jan-Des; "-1" = tanpa bulan
 
-  // State tabel, filter tahun & edit (hapus khusus Admin)
+  // State tabel, filter tahun, edit & hapus (tersedia untuk Operator dan Admin)
   let spAdmRows = [];
   let spEditId = null;
-  const isAdminRole = () => sessionStorage.getItem("oc_role") === "admin";
   const escH = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   function fmtDate(val) {
@@ -347,7 +346,7 @@
         <td>${escH(r.ore_checker || "")}</td>
         <td style="white-space:nowrap">
           <button type="button" class="ic" data-sp-edit="${escH(r.id)}" title="Edit" aria-label="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
-          ${isAdminRole() ? `<button type="button" class="ic del" data-sp-del="${escH(r.id)}" title="Hapus" aria-label="Hapus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>` : ""}
+          <button type="button" class="ic del" data-sp-del="${escH(r.id)}" title="Hapus" aria-label="Hapus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>
         </td>
       </tr>`;
     }).join("");
@@ -429,7 +428,7 @@
   }
 
   async function deleteSpRow(id) {
-    if (!isAdminRole() || !selected) return;
+    if (!selected) return;
     const ok = await ocConfirm({
       title: "Hapus Data Stockpile?",
       message: "Data retase stockpile yang dipilih akan dihapus permanen dari database.",

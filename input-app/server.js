@@ -237,7 +237,7 @@ async function start() {
   const T = {
     orelines: { cols: ["name", "location", "pit_code", "int_pit", "elevation", "no_oreline", "month", "source", "ore_spotter"], get: "pub", post: "pub", put: "pub", delete: "pub", order: "e.created_at" },
     entries: { cols: ["oreline_id", "entry_date", "shift", "entry_time", "truck_type", "truck_no", "material", "destination", "digger", "operator", "is_late"], get: "pub", post: "pub", put: "pub", delete: "pub", order: "e.saved_at desc" },
-    stockpile_entries: { cols: ["oreline_id", "entry_date", "shift", "entry_time", "truck_type", "truck_no", "material", "destination", "ore_checker", "is_late"], get: "pub", post: "pub", put: "admin", delete: "admin", order: "e.saved_at desc" },
+    stockpile_entries: { cols: ["oreline_id", "entry_date", "shift", "entry_time", "truck_type", "truck_no", "material", "destination", "ore_checker", "is_late"], get: "pub", post: "pub", put: "pub", delete: "pub", order: "e.saved_at desc" },
     options: { cols: ["list_key", "value", "sort"], get: "pub", post: "admin", put: "admin", delete: "admin", order: "e.sort, e.id" },
     // [UPDATE] Akses langsung tabel master truck_types (termasuk Truck Factor) & trucks di input-app
     truck_types: { cols: ["code", "hauler_name", "wb_class", "aliases", "tf_oxide", "tf_transisi", "tf_transisi_2", "tf_transisi_ug", "tf_fresh", "tf_fresh_2", "tf_reclaim"], get: "pub", post: "admin", put: "admin", delete: "admin", order: "e.code" },
