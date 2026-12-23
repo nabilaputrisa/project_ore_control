@@ -19,6 +19,9 @@ const adjFinalMcByProject = {
   "RR UG ORE": 4,
   "RR UG MUD": 4,
 };
+// Draft MC% per (Bucket|YYYY-MM atau Bucket|DEFAULT) yang sedang diketik sebelum disimpan ke DB
+const adjFinalMcDrafts = {};
+let activeAdjFinalMcMonthKey = "DEFAULT";
 
 function normRompadBucket(code) {
   const raw = s(code).trim().toUpperCase().replace(/\s+/g, " ");
@@ -26,6 +29,96 @@ function normRompadBucket(code) {
   if (raw === "RR UG ORE" || raw === "UG ORE" || raw === "RR UG" || raw === "UG") return "RR UG ORE";
   if (raw === "HR" || raw === "HILL REEF") return "HR";
   return "RR";
+}
+
+function getSavedRompadMcRecord(bucket, monthYm, allowDefaultFallback = true) {
+  const b = normRompadBucket(bucket);
+  const ym = /^\d{4}-\d{2}$/.test(s(monthYm).trim()) ? s(monthYm).trim() : "DEFAULT";
+  if (!Array.isArray(masterRompadMcSettings) || !masterRompadMcSettings.length) return null;
+  const exact = masterRompadMcSettings.find(
+    (x) => normRompadBucket(x.bucket) === b && s(x.month_ym).trim().toUpperCase() === ym.toUpperCase()
+  );
+  if (exact) return exact;
+  if (allowDefaultFallback && ym !== "DEFAULT") {
+    return (
+      masterRompadMcSettings.find(
+        (x) => normRompadBucket(x.bucket) === b && s(x.month_ym).trim().toUpperCase() === "DEFAULT"
+      ) || null
+    );
+  }
+  return null;
+}
+
+function getEffectiveRompadMcPct(bucket, monthYm) {
+  const b = normRompadBucket(bucket);
+  const ym = /^\d{4}-\d{2}$/.test(s(monthYm).trim()) ? s(monthYm).trim() : "DEFAULT";
+  const exactKey = `${b}|${ym}`;
+  if (adjFinalMcDrafts[exactKey] != null && Number.isFinite(Number(adjFinalMcDrafts[exactKey]))) {
+    return Math.min(100, Math.max(0, Number(adjFinalMcDrafts[exactKey])));
+  }
+  const exactSaved = getSavedRompadMcRecord(b, ym, false);
+  if (exactSaved && Number.isFinite(Number(exactSaved.mc_pct))) {
+    return Math.min(100, Math.max(0, Number(exactSaved.mc_pct)));
+  }
+  const defKey = `${b}|DEFAULT`;
+  if (adjFinalMcDrafts[defKey] != null && Number.isFinite(Number(adjFinalMcDrafts[defKey]))) {
+    return Math.min(100, Math.max(0, Number(adjFinalMcDrafts[defKey])));
+  }
+  const defSaved = getSavedRompadMcRecord(b, "DEFAULT", false);
+  if (defSaved && Number.isFinite(Number(defSaved.mc_pct))) {
+    return Math.min(100, Math.max(0, Number(defSaved.mc_pct)));
+  }
+  const fallback = Number(adjFinalMcByProject[b] ?? 4);
+  return Number.isFinite(fallback) ? Math.min(100, Math.max(0, fallback)) : 4;
+}
+
+function getSavedTruckFactorsForRompad(bucket, monthYm) {
+  const rec = getSavedRompadMcRecord(bucket, monthYm, false);
+  if (rec && Array.isArray(rec.truck_factors) && rec.truck_factors.length) {
+    return rec.truck_factors;
+  }
+  return null;
+}
+
+function getSavedTruckFactorsForSurvey(scope, dateYmd) {
+  if (!isValidYmd(dateYmd)) return null;
+  const savedList = getNormalizedSavedLgspSurveys(scope);
+  for (const sv of savedList) {
+    if (dateYmd >= sv.week_start && dateYmd <= sv.week_end) {
+      if (Array.isArray(sv.truck_factors) && sv.truck_factors.length) {
+        return sv.truck_factors;
+      }
+      return null;
+    }
+  }
+  return null;
+}
+
+function resolveActiveRompadMcMonthKey(rompadProjectBase = []) {
+  const dateVal = s(document.getElementById("adj-final-filter-date")?.value).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) return dateVal.slice(0, 7);
+
+  const yearVal = s(document.getElementById("adj-final-filter-year")?.value).trim();
+  const monthVal = s(document.getElementById("adj-final-filter-month")?.value).trim();
+  if (/^\d{4}$/.test(yearVal) && /^\d{2}$/.test(monthVal)) {
+    return `${yearVal}-${monthVal}`;
+  }
+
+  const ymSet = new Set(
+    (rompadProjectBase || [])
+      .map((r) => s(r.date).trim().slice(0, 7))
+      .filter((ym) => /^\d{4}-\d{2}$/.test(ym))
+  );
+  if (ymSet.size === 1) return [...ymSet][0];
+  return "DEFAULT";
+}
+
+function formatMcPeriodShort(monthYm) {
+  if (!monthYm || monthYm === "DEFAULT") return "Default";
+  const m = /^(\d{4})-(\d{2})$/.exec(monthYm);
+  if (!m) return monthYm;
+  const shortMonths = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+  return `${shortMonths[Number(m[2]) - 1] || m[2]} ${m[1]}`;
 }
 
 function createEmptySurveyState() {
@@ -338,8 +431,14 @@ function buildAdjustmentBufferData() {
 
   const allMapped = [];
   for (const row of rowMap.values()) {
-    const factor = getTruckFactor(row.raw_truck_type || row.hauler, row.sample_truck_no, row.material);
     const projNorm = normProjectCode(row.project) || row.project;
+    const rowYm = s(row.date).trim().slice(0, 7);
+    const factorForBucket = (bucketName) => {
+      const snapList = row.is_lgsp
+        ? getSavedTruckFactorsForSurvey(row.lgsp_scope, row.date)
+        : getSavedTruckFactorsForRompad(bucketName, rowYm);
+      return getTruckFactor(row.raw_truck_type || row.hauler, row.sample_truck_no, row.material, snapList);
+    };
     const s2Key = [norm(projNorm), norm(row.date), norm(row.shift), norm(row.oreline_raw_id || row.oreline_id), norm(row.hauler)].join("|");
     const isS2Match = row.is_lgsp ? true : s2MatchKeys.has(s2Key);
 
@@ -350,12 +449,13 @@ function buildAdjustmentBufferData() {
       const oreCnt = slotInfo ? slotInfo.oreCount : 0;
 
       if (mudCnt > 0 && oreCnt === 0) {
+        const fMud = factorForBucket("RR UG MUD");
         allMapped.push({
           ...row,
           rompad_bucket: "RR UG MUD",
           remarks_type: "MUD",
-          truck_factor: factor,
-          tonnage_temp: factor != null ? row.load * factor : null,
+          truck_factor: fMud,
+          tonnage_temp: fMud != null ? row.load * fMud : null,
           is_s2_match: true,
         });
         continue;
@@ -365,24 +465,26 @@ function buildAdjustmentBufferData() {
         const mudLoad = totalWb === row.load ? mudCnt : Math.round((row.load * mudCnt) / totalWb);
         const oreLoad = Math.max(0, row.load - mudLoad);
         if (oreLoad > 0) {
+          const fOre = factorForBucket("RR UG ORE");
           allMapped.push({
             ...row,
             load: oreLoad,
             rompad_bucket: "RR UG ORE",
             remarks_type: "ORE BLAST",
-            truck_factor: factor,
-            tonnage_temp: factor != null ? oreLoad * factor : null,
+            truck_factor: fOre,
+            tonnage_temp: fOre != null ? oreLoad * fOre : null,
             is_s2_match: true,
           });
         }
         if (mudLoad > 0) {
+          const fMud = factorForBucket("RR UG MUD");
           allMapped.push({
             ...row,
             load: mudLoad,
             rompad_bucket: "RR UG MUD",
             remarks_type: "MUD",
-            truck_factor: factor,
-            tonnage_temp: factor != null ? mudLoad * factor : null,
+            truck_factor: fMud,
+            tonnage_temp: fMud != null ? mudLoad * fMud : null,
             is_s2_match: true,
           });
         }
@@ -397,6 +499,7 @@ function buildAdjustmentBufferData() {
       : projNorm === "HR"
       ? "HR"
       : "RR";
+    const factor = factorForBucket(bucket);
     allMapped.push({
       ...row,
       rompad_bucket: bucket,
@@ -441,10 +544,17 @@ function buildAdjustmentBufferData() {
 }
 
 // Hitung Total WMT & DMT per (Bucket, Date, Shift, Hauler) dari baris timbangan yang MATCH di Validasi 2
-// Memisahkan RR, HR, UG (ORE BLAST), dan UG (MUD) berdasarkan kolom Remarks CSV timbangan
-function buildWeighbridgeDmtMap(mcPct, s2RompadGroups = []) {
-  const pct = Number.isFinite(Number(mcPct)) ? Math.min(100, Math.max(0, Number(mcPct))) : 4;
-  const factor = 1 - pct / 100;
+// Memisahkan RR, HR, UG (ORE BLAST), dan UG (MUD), serta memakai MC% per (Bucket, Bulan)
+function buildWeighbridgeDmtMap(mcPctOrResolver, s2RompadGroups = []) {
+  const isFn = typeof mcPctOrResolver === "function";
+  const staticPct = !isFn && Number.isFinite(Number(mcPctOrResolver))
+    ? Math.min(100, Math.max(0, Number(mcPctOrResolver)))
+    : 4;
+  const resolveMc = (bucket, dateYmd) => {
+    const raw = isFn ? Number(mcPctOrResolver(bucket, s(dateYmd).trim().slice(0, 7))) : staticPct;
+    return Number.isFinite(raw) ? Math.min(100, Math.max(0, raw)) : 4;
+  };
+  const factor = 1 - staticPct / 100;
   const wbGroupMap = new Map();
 
   const addToBucket = (bucket, d, sh, hauler, kg, cnt) => {
@@ -495,10 +605,12 @@ function buildWeighbridgeDmtMap(mcPct, s2RompadGroups = []) {
   }
 
   for (const g of wbGroupMap.values()) {
+    const rowPct = resolveMc(g.bucket, g.date);
+    g.mcPct = rowPct;
     g.wmt = g.nettoKg / 1000;
-    g.dmt = g.wmt * factor;
+    g.dmt = g.wmt * (1 - rowPct / 100);
   }
-  return { pct, factor, wbGroupMap };
+  return { pct: staticPct, factor, wbGroupMap };
 }
 
 function updateAdjustmentBadgesOnly() {
@@ -587,13 +699,139 @@ function switchAdjFinalUgSub(sub) {
 function onAdjFinalMcInput() {
   const mcInput = document.getElementById("adj-final-mc");
   const bucket = getActiveAdjFinalBucket();
+  const ym = activeAdjFinalMcMonthKey || "DEFAULT";
   if (mcInput) {
     const val = Number(mcInput.value);
     if (Number.isFinite(val)) {
-      adjFinalMcByProject[bucket] = Math.min(100, Math.max(0, val));
+      const clamped = Math.min(100, Math.max(0, val));
+      adjFinalMcDrafts[`${bucket}|${ym}`] = clamped;
+      adjFinalMcByProject[bucket] = clamped;
     }
   }
   renderAdjustmentFinalPage();
+}
+
+async function saveRompadMcSetting() {
+  const bucket = getActiveAdjFinalBucket();
+  const ym = activeAdjFinalMcMonthKey || "DEFAULT";
+  const mcInput = document.getElementById("adj-final-mc");
+  const mcPct = Number(mcInput ? mcInput.value : getEffectiveRompadMcPct(bucket, ym));
+  if (!Number.isFinite(mcPct) || mcPct < 0 || mcPct > 100) {
+    await appAlert({
+      title: "Nilai MC% Tidak Valid",
+      message: "Masukkan angka Moisture Content (MC %) antara 0 sampai 100.",
+      tone: "error",
+    });
+    return;
+  }
+
+  const btn = document.getElementById("adj-final-mc-save-btn");
+  const prevText = btn ? btn.textContent : "";
+  try {
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Menyimpan...";
+    }
+    const res = await fetch("/api/rompad-mc", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        bucket,
+        month_ym: ym,
+        mc_pct: mcPct,
+        truck_factors: Array.isArray(masterTruckFactors) && masterTruckFactors.length ? masterTruckFactors : null,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error((data && data.error && data.error.message) || `HTTP ${res.status}`);
+    }
+
+    masterRompadMcSettings = [
+      data,
+      ...masterRompadMcSettings.filter(
+        (x) => !(normRompadBucket(x.bucket) === normRompadBucket(data.bucket) && s(x.month_ym).toUpperCase() === s(data.month_ym).toUpperCase())
+      ),
+    ];
+    delete adjFinalMcDrafts[`${bucket}|${ym}`];
+    adjFinalMcByProject[bucket] = Number(data.mc_pct);
+    renderAdjustmentFinalPage();
+
+    await appAlert({
+      title: "MC% & Truck Factor Tersimpan",
+      subtitle: `${getProjectTabLabel(bucket)} • ${formatMcPeriodShort(ym)}`,
+      message: `Moisture Content ${Number(data.mc_pct)}% beserta Truck Factor aktif berhasil disimpan ke database.\nPerubahan Truck Factor atau MC% di bulan lain tidak akan mengubah bulan ini.`,
+      tone: "success",
+    });
+  } catch (err) {
+    await appAlert({
+      title: "Gagal Menyimpan MC%",
+      message: err.message || "Terjadi kesalahan saat menyimpan pengaturan MC%.",
+      tone: "error",
+    });
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = prevText;
+    }
+  }
+}
+
+async function deleteRompadMcSetting() {
+  const bucket = getActiveAdjFinalBucket();
+  const ym = activeAdjFinalMcMonthKey || "DEFAULT";
+  const savedRec = getSavedRompadMcRecord(bucket, ym, false);
+  if (!savedRec) return;
+
+  const periodLabel = formatMcPeriodShort(ym);
+  const ok = await appConfirm({
+    title: "Hapus MC% Tersimpan?",
+    subtitle: `${getProjectTabLabel(bucket)} • ${periodLabel}`,
+    message: `Pengaturan MC% (${Number(savedRec.mc_pct)}%) dan snapshot Truck Factor untuk ${getProjectTabLabel(bucket)} (${periodLabel}) akan dihapus.\nPerhitungan periode ini akan kembali memakai default (4%) & Truck Factor terbaru.`,
+    confirmText: "Ya, Hapus MC%",
+    danger: true,
+  });
+  if (!ok) return;
+
+  const btn = document.getElementById("adj-final-mc-del-btn");
+  const prevText = btn ? btn.textContent : "";
+  try {
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Menghapus...";
+    }
+    const qs = `bucket=${encodeURIComponent(bucket)}&month_ym=${encodeURIComponent(ym)}`;
+    const res = await fetch(`/api/rompad-mc?${qs}`, { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error((data && data.error && data.error.message) || `HTTP ${res.status}`);
+    }
+
+    masterRompadMcSettings = masterRompadMcSettings.filter(
+      (x) => !(normRompadBucket(x.bucket) === bucket && s(x.month_ym).trim().toUpperCase() === ym.toUpperCase())
+    );
+    delete adjFinalMcDrafts[`${bucket}|${ym}`];
+    adjFinalMcByProject[bucket] = getEffectiveRompadMcPct(bucket, ym);
+    renderAdjustmentFinalPage();
+
+    await appAlert({
+      title: "MC% Tersimpan Dihapus",
+      subtitle: `${getProjectTabLabel(bucket)} • ${periodLabel}`,
+      message: `Pengaturan MC% untuk ${periodLabel} berhasil dihapus dan dikembalikan ke nilai default.`,
+      tone: "success",
+    });
+  } catch (err) {
+    await appAlert({
+      title: "Gagal Menghapus MC%",
+      message: err.message || "Terjadi kesalahan saat menghapus pengaturan MC%.",
+      tone: "error",
+    });
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = prevText;
+    }
+  }
 }
 
 function applyAdjSearch(rows, inputId) {
@@ -905,6 +1143,7 @@ async function saveLgspWeeklySurvey() {
         volume: vol,
         density: den,
         prev_stock_tonnage: prev,
+        truck_factors: Array.isArray(masterTruckFactors) && masterTruckFactors.length ? masterTruckFactors : null,
       }),
     });
     const data = await res.json();
@@ -1155,12 +1394,37 @@ function renderAdjustmentFinalPage() {
   document.getElementById("adj-final-ug-ore")?.classList.toggle("active", currentAdjFinalUgSub !== "MUD");
   document.getElementById("adj-final-ug-mud")?.classList.toggle("active", currentAdjFinalUgSub === "MUD");
 
+  const rompadProjectBase =
+    activeFinalBucket === "HR"
+      ? hrFinal
+      : activeFinalBucket === "RR UG ORE"
+      ? ugOreFinal
+      : activeFinalBucket === "RR UG MUD"
+      ? ugMudFinal
+      : rrFinal;
+
+  activeAdjFinalMcMonthKey = resolveActiveRompadMcMonthKey(rompadProjectBase);
+  const mcPeriodEl = document.getElementById("adj-final-mc-period");
+  if (mcPeriodEl) mcPeriodEl.textContent = formatMcPeriodShort(activeAdjFinalMcMonthKey);
+  const mcDelBtn = document.getElementById("adj-final-mc-del-btn");
+  if (mcDelBtn) {
+    const hasExactSavedMc = Boolean(getSavedRompadMcRecord(activeFinalBucket, activeAdjFinalMcMonthKey, false));
+    mcDelBtn.classList.toggle("hidden", !hasExactSavedMc);
+  }
+
   const mcInput = document.getElementById("adj-final-mc");
-  const activeMcVal = adjFinalMcByProject[activeFinalBucket] ?? 4;
+  const activeMcVal = getEffectiveRompadMcPct(activeFinalBucket, activeAdjFinalMcMonthKey);
   if (mcInput && document.activeElement !== mcInput) {
     mcInput.value = activeMcVal;
   }
-  const { pct, factor, wbGroupMap } = buildWeighbridgeDmtMap(mcInput ? mcInput.value : activeMcVal, s2RompadGroups);
+  const shownPct = Number.isFinite(Number(mcInput ? mcInput.value : activeMcVal))
+    ? Math.min(100, Math.max(0, Number(mcInput ? mcInput.value : activeMcVal)))
+    : activeMcVal;
+  const factor = 1 - shownPct / 100;
+  const { wbGroupMap } = buildWeighbridgeDmtMap(
+    (b, ym) => getEffectiveRompadMcPct(b, ym),
+    s2RompadGroups
+  );
   const mcFactorEl = document.getElementById("adj-final-mc-factor");
   if (mcFactorEl) mcFactorEl.textContent = `(× ${factor.toFixed(4)})`;
 
@@ -1189,7 +1453,7 @@ function renderAdjustmentFinalPage() {
           <th class="p-2.5 text-center">Load</th>
           <th class="p-2.5 text-right">Tonnage Sementara</th>
           <th class="p-2.5">Destination</th>
-          <th class="p-2.5 text-right">Total DMT (${pct}%)</th>
+          <th class="p-2.5 text-right">Total DMT (${shownPct}%)</th>
           <th class="p-2.5 text-right">Adjust Tonnage</th>
           <th class="p-2.5 text-right">Final Tonnage</th>
         </tr>`;
@@ -1266,7 +1530,7 @@ function renderAdjustmentFinalPage() {
         const tonText = r.tonnage_temp != null ? fmtTon(r.tonnage_temp, 2) : "-";
         const adjHtml =
           r.adjustTonnage != null
-            ? `<span class="font-bold text-orange">${fmtTon(r.adjustTonnage, 2)}</span>`
+            ? `<span class="font-bold text-orange">${fmtTon(Math.abs(r.adjustTonnage), 2)}</span>`
             : `<span class="text-muted" title="Isi rentang tanggal, Volume & Density terlebih dahulu">-</span>`;
         const finalHtml =
           r.finalTonnage != null
@@ -1294,15 +1558,6 @@ function renderAdjustmentFinalPage() {
   }
 
   // ROMPAD Final: filter sesuai sub-tab aktif (RR / HR / UG ORE BLAST / UG MUD), lalu hitung Total DMT per (Bucket, Date, Shift, Hauler)
-  const rompadProjectBase =
-    activeFinalBucket === "HR"
-      ? hrFinal
-      : activeFinalBucket === "RR UG ORE"
-      ? ugOreFinal
-      : activeFinalBucket === "RR UG MUD"
-      ? ugMudFinal
-      : rrFinal;
-
   const filtered = applyAdjSearch(
     populateAndApply4Filters(rompadProjectBase, {
       year: "adj-final-filter-year",
@@ -1318,6 +1573,13 @@ function renderAdjustmentFinalPage() {
   const totalLoad = filtered.reduce((acc, r) => acc + r.load, 0);
   setTxt("adj-final-kpi-load", `${filtered.length} / ${totalLoad}`);
 
+  // Hitung total load per grup unik (Bucket, Date, Shift, Hauler) agar DMT dibagi proporsional per baris (selaras dengan Summary Adjustment)
+  const rompadGroupLoadMap = new Map();
+  for (const r of rompadProjectBase) {
+    const gk = [norm(normRompadBucket(r.rompad_bucket || r.project)), norm(r.date), norm(r.shift), norm(r.hauler)].join("|");
+    rompadGroupLoadMap.set(gk, (rompadGroupLoadMap.get(gk) || 0) + Number(r.load || 0));
+  }
+
   const seenGroupKeys = new Set();
   let sumUniqueWmt = 0;
   let sumUniqueDmt = 0;
@@ -1330,9 +1592,10 @@ function renderAdjustmentFinalPage() {
       sumUniqueWmt += wbGroup.wmt;
       sumUniqueDmt += wbGroup.dmt;
     }
-    const totalDmt = wbGroup ? wbGroup.dmt : null;
+    const totalGroupLoad = rompadGroupLoadMap.get(gk) || Number(r.load || 0);
+    const totalDmt = wbGroup && totalGroupLoad > 0 ? (wbGroup.dmt * Number(r.load || 0)) / totalGroupLoad : null;
     const adjustTonnage = totalDmt != null && r.tonnage_temp != null ? totalDmt - r.tonnage_temp : null;
-    const finalTonnage = adjustTonnage != null && r.tonnage_temp != null ? adjustTonnage + r.tonnage_temp : null;
+    const finalTonnage = totalDmt;
     return { ...r, wbGroup, totalDmt, adjustTonnage, finalTonnage };
   });
 
@@ -1351,7 +1614,7 @@ function renderAdjustmentFinalPage() {
       const finalText = r.finalTonnage != null ? fmtTon(r.finalTonnage) : "-";
       let adjHtml = `<span class="text-muted">-</span>`;
       if (r.adjustTonnage != null) {
-        adjHtml = `<span class="font-bold text-orange">${fmtTon(r.adjustTonnage)}</span>`;
+        adjHtml = `<span class="font-bold text-orange">${fmtTon(Math.abs(r.adjustTonnage))}</span>`;
       }
       return `
         <tr>
@@ -1381,13 +1644,11 @@ function renderAdjustmentFinalPage() {
 function buildAdjustmentSummaryRows() {
   const { rompadFinal, lgspOnlyFinal, rimFinal, lgspAllRows, s2RompadGroups } = buildAdjustmentBufferData();
 
-  // 1. Hitung DMT map per bucket ROMPAD (RR, HR, RR UG ORE, RR UG MUD) dengan MC% masing-masing
-  const dmtMapByBucket = {
-    RR: buildWeighbridgeDmtMap(adjFinalMcByProject.RR ?? 4, s2RompadGroups).wbGroupMap,
-    HR: buildWeighbridgeDmtMap(adjFinalMcByProject.HR ?? 4, s2RompadGroups).wbGroupMap,
-    "RR UG ORE": buildWeighbridgeDmtMap(adjFinalMcByProject["RR UG ORE"] ?? 4, s2RompadGroups).wbGroupMap,
-    "RR UG MUD": buildWeighbridgeDmtMap(adjFinalMcByProject["RR UG MUD"] ?? 4, s2RompadGroups).wbGroupMap,
-  };
+  // 1. Hitung DMT map ROMPAD memakai MC% tersimpan per (Bucket, Bulan)
+  const { wbGroupMap: allRompadDmtMap } = buildWeighbridgeDmtMap(
+    (bucket, ym) => getEffectiveRompadMcPct(bucket, ym),
+    s2RompadGroups
+  );
 
   // Hitung total load per grup unik (Bucket, Date, Shift, Hauler) agar DMT dibagi proporsional tanpa double-counting antar destinasi
   const rompadGroupLoadMap = new Map();
@@ -1402,7 +1663,7 @@ function buildAdjustmentSummaryRows() {
   for (const r of rompadFinal) {
     const bucket = normRompadBucket(r.rompad_bucket || r.project);
     const gk = [norm(bucket), norm(r.date), norm(r.shift), norm(r.hauler)].join("|");
-    const wbGroup = dmtMapByBucket[bucket]?.get(gk) || null;
+    const wbGroup = allRompadDmtMap.get(gk) || null;
     const totalGroupLoad = rompadGroupLoadMap.get(gk) || Number(r.load || 0);
     const rowFinal = wbGroup && totalGroupLoad > 0 ? (wbGroup.dmt * Number(r.load || 0)) / totalGroupLoad : null;
     const rowAdjust = rowFinal != null && r.tonnage_temp != null ? rowFinal - r.tonnage_temp : null;
@@ -1613,7 +1874,7 @@ function renderAdjustmentSummaryPage() {
       const tonTempText = r.tonnage_temp != null ? fmtTon(r.tonnage_temp, 2) : "-";
       const adjHtml =
         r.adjust_tonnage != null
-          ? `<span class="font-bold text-orange">${fmtTon(r.adjust_tonnage, 2)}</span>`
+          ? `<span class="font-bold text-orange">${fmtTon(Math.abs(r.adjust_tonnage), 2)}</span>`
           : `<span class="text-muted">-</span>`;
       const finalHtml =
         r.final_tonnage != null

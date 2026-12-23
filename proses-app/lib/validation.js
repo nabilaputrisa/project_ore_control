@@ -162,21 +162,43 @@ async function validateStage1(c) {
   );
 }
 
-// Stage 01b / Stage 02: stockpile (ROMPAD) vs timbangan (5 parameter: Date, Shift, Truck Type, Truck Number, Load)
+// Stage 01b / Stage 02: stockpile (ROMPAD) vs timbangan (dipisah per Project RR / HR / RR UG + 5 parameter: Date, Shift, Truck Type, Truck Number, Load)
 async function validateStage2(c) {
   const truckMaster = await loadTruckMaster(c);
   const stkRows = (await c.query(
-    `select id, entry_date::text as entry_date, shift, truck_type, truck_no, destination
-     from stockpile_entries
-     order by entry_date, id`
+    `select s.id, s.entry_date::text as entry_date, s.shift, s.truck_type, s.truck_no, s.destination,
+            o.location, o.pit_code, o.int_pit, o.name as oreline
+     from stockpile_entries s
+     left join orelines o on o.id = s.oreline_id
+     order by s.entry_date, s.id`
   )).rows;
+
+  const hasProjCol = (
+    await c.query(
+      `select 1 from information_schema.columns
+       where table_schema = current_schema() and table_name = 'weighbridge' and column_name = 'project'`
+    )
+  ).rows.length > 0;
+  const wbProjSql = hasProjCol
+    ? `coalesce(nullif(trim(project), ''), nullif(trim(raw->>'project'), ''), 'RR')`
+    : `coalesce(nullif(trim(raw->>'project'), ''), 'RR')`;
+
   const wbRows = (await c.query(
-    `select id, entry_date::text as entry_date, shift, truck_type, truck_no
+    `select id, ${wbProjSql} as project, entry_date::text as entry_date, shift, truck_type, truck_no
      from weighbridge
      order by entry_date, id`
   )).rows;
 
-  const key4 = (r) => [
+  const key5Stk = (r) => [
+    normVal(resolveProjectCode(r)),
+    r.entry_date,
+    normVal(normShift(r.shift)),
+    normVal(resolveTruckType(r.truck_type, r.truck_no, truckMaster)),
+    normTN(r.truck_no),
+  ].join("|");
+
+  const key5Wb = (r) => [
+    normVal(normProjectCode(r.project) || "RR"),
     r.entry_date,
     normVal(normShift(r.shift)),
     normVal(resolveTruckType(r.truck_type, r.truck_no, truckMaster)),
@@ -184,8 +206,8 @@ async function validateStage2(c) {
   ].join("|");
 
   const rompadStk = stkRows.filter((s) => !isDirectLgspOrRim(s.destination));
-  const rompadCnt = buildCountMap(rompadStk, key4);
-  const wbCnt = buildCountMap(wbRows, key4);
+  const rompadCnt = buildCountMap(rompadStk, key5Stk);
+  const wbCnt = buildCountMap(wbRows, key5Wb);
 
   if (stkRows.length) {
     const ids = [], statuses = [], errors = [];
@@ -196,7 +218,7 @@ async function validateStage2(c) {
         errors.push(null);
         continue;
       }
-      const k = key4(s);
+      const k = key5Stk(s);
       const sc = rompadCnt.get(k) || 0;
       const wc = wbCnt.get(k) || 0;
       if (wc === 0) {
@@ -222,7 +244,7 @@ async function validateStage2(c) {
     const ids = [], statuses = [], errors = [];
     for (const w of wbRows) {
       ids.push(w.id);
-      const k = key4(w);
+      const k = key5Wb(w);
       const sc = rompadCnt.get(k) || 0;
       const wc = wbCnt.get(k) || 0;
       if (sc === 0) {

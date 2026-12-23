@@ -40,9 +40,11 @@
 
     <div class="flex items-center gap-2" style="flex-wrap:wrap;">
       <div id="adj-final-mc-box" class="filter-box">
-        <label for="adj-final-mc" class="text-xs text-muted">Moisture Content (MC %):</label>
+        <label for="adj-final-mc" class="text-xs text-muted">MC %:</label>
         <input type="number" id="adj-final-mc" value="4" min="0" max="100" step="0.1" oninput="onAdjFinalMcInput()" class="date-input-filter" style="width:58px;text-align:right;">
         <span id="adj-final-mc-factor" class="text-xs font-mono text-emerald">(&times; 0.9600)</span>
+        <button type="button" id="adj-final-mc-save-btn" onclick="saveRompadMcSetting()" class="btn-primary text-xs" style="padding:4px 10px;" title="Simpan MC% & snapshot Truck Factor untuk bulan ini ke database">Simpan MC%</button>
+        <button type="button" id="adj-final-mc-del-btn" onclick="deleteRompadMcSetting()" class="btn-outline text-xs text-red hidden" style="padding:4px 8px;" title="Hapus MC% tersimpan untuk periode ini (reset ke default)">Hapus MC%</button>
       </div>
 
       <div class="search-box">

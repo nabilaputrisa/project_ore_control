@@ -35,6 +35,8 @@ let masterTruckFactors = [];
 let truckMasterIndex = null;
 // [BARU] Data survey mingguan LGSP / RIM (Senin - Minggu) dari PostgreSQL (/api/lgsp-surveys)
 let masterLgspSurveys = [];
+// [BARU] Pengaturan MC% ROMPAD per (Bucket, Bulan) + snapshot Truck Factor dari PostgreSQL (/api/rompad-mc)
+let masterRompadMcSettings = [];
 
 let syncState = {
   loaded: false,
@@ -244,11 +246,20 @@ function resolveTruckTypeCode(rawClass, rawUnit) {
   return byHauler ? byHauler.code : s(rawClass || hauler).trim();
 }
 
-function getTruckFactor(rawClass, rawUnit, material) {
+function getTruckFactor(rawClass, rawUnit, material, overrideFactorList = null) {
   const code = resolveTruckTypeCode(rawClass, rawUnit);
   const codeCk = compactTruckKey(code);
   const matKey = norm(material);
   if (!codeCk || !matKey) return null;
+
+  if (Array.isArray(overrideFactorList) && overrideFactorList.length) {
+    const snapHit = overrideFactorList.find(
+      (f) => compactTruckKey(f.truck_type_code) === codeCk && norm(f.material) === matKey
+    );
+    if (snapHit && snapHit.factor != null && !Number.isNaN(Number(snapHit.factor))) {
+      return Number(snapHit.factor);
+    }
+  }
 
   const hasLoadedFromDb = Array.isArray(masterTruckTypes) && masterTruckTypes.length > 0;
   const list = hasLoadedFromDb ? masterTruckFactors : DEFAULT_TRUCK_FACTORS_FALLBACK;
@@ -583,6 +594,7 @@ function getOrCreateAppDialog() {
   backdrop = document.createElement("div");
   backdrop.id = "app-dialog-modal";
   backdrop.className = "modal-backdrop";
+  backdrop.style.zIndex = "70";
   backdrop.innerHTML = `
     <div class="modal-box" style="max-width:440px;">
       <div class="modal-header">

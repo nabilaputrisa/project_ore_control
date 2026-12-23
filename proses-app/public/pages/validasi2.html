@@ -66,17 +66,13 @@
       <button id="wb-upload-btn" type="button" onclick="document.getElementById('wb-file-input').click()" class="btn-primary text-xs">
         Impor Weighbridge (CSV/XLSX)
       </button>
-      <div id="wb-preview-date-box" class="filter-box hidden" title="Pilih tanggal yang akan di-backup">
-        <span class="text-xs text-muted">Backup Tgl:</span>
-        <select id="wb-preview-date-select" onchange="onWeighbridgePreviewDateChange()" class="select-dropdown"></select>
-      </div>
       <button id="wb-save-btn" type="button" onclick="saveWeighbridgeToServer()" class="btn-secondary text-xs hidden">
         Backup ke Data
       </button>
       <button id="wb-discard-btn" type="button" onclick="discardLocalWeighbridge()" class="btn-outline text-xs hidden">
         Batal Preview
       </button>
-      <button id="wb-clear-btn" type="button" onclick="clearServerWeighbridge()" class="btn-outline text-xs text-red">
+      <button id="wb-clear-btn" type="button" onclick="openWeighbridgeBackupModal()" class="btn-outline text-xs text-red" title="Lihat daftar file backup & hapus per file atau semua">
         Hapus Data
       </button>
       <button type="button" onclick="switchPage('adjustment')" class="btn-primary text-xs">
@@ -245,3 +241,60 @@
     </div>
   </div>
 </section>
+
+<!-- MODAL DAFTAR FILE BACKUP TIMBANGAN (HAPUS PER FILE / SEMUA) -->
+<div id="wb-backup-modal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:780px;">
+    <div class="modal-header">
+      <div class="modal-title-wrapper">
+        <div class="modal-icon-box">
+          <svg class="icon-svg" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+        </div>
+        <div>
+          <h3 class="modal-title-text">Daftar File Backup Timbangan</h3>
+          <p id="wb-backup-modal-sub" class="modal-subtitle-text">Pilih satu file yang ingin dihapus, atau hapus semua data timbangan.</p>
+        </div>
+      </div>
+      <button type="button" onclick="closeWeighbridgeBackupModal()" class="modal-close-btn" aria-label="Tutup">
+        <svg class="icon-svg" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="flex items-center gap-2" style="flex-wrap:wrap;padding:2px 0 4px 0;">
+      <div class="filter-box">
+        <span class="text-xs text-muted">Tahun:</span>
+        <select id="wb-backup-filter-year" onchange="renderWeighbridgeBackupList()" class="select-dropdown">
+          <option value="ALL">Semua Tahun</option>
+        </select>
+      </div>
+      <div class="filter-box">
+        <span class="text-xs text-muted">Bulan:</span>
+        <select id="wb-backup-filter-month" onchange="renderWeighbridgeBackupList()" class="select-dropdown">
+          <option value="ALL">Semua Bulan</option>
+        </select>
+      </div>
+      <div class="filter-box">
+        <span class="text-xs text-muted">Pit:</span>
+        <select id="wb-backup-filter-project" onchange="renderWeighbridgeBackupList()" class="select-dropdown">
+          <option value="ALL">Semua Pit</option>
+          <option value="RR">RR</option>
+          <option value="HR">HR</option>
+          <option value="RR UG">RR UG</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="wb-backup-modal-body" class="modal-body-content">
+      <p class="text-xs text-muted italic" style="text-align:center;padding:24px 0;">Memuat daftar file backup...</p>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" id="wb-delete-all-btn" onclick="deleteFilteredOrAllWeighbridge()" class="btn-outline text-xs text-red">
+        Hapus Semua Data
+      </button>
+      <div class="modal-footer-actions">
+        <button type="button" onclick="closeWeighbridgeBackupModal()" class="btn-outline text-xs">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -16,8 +16,8 @@ async function loadDataFromServer(force = false) {
 
   activeSyncPromise = (async () => {
     try {
-    // [UPDATE] Ikut memuat /api/truck-master, /api/lgsp-surveys dan menyimpan salinan data timbangan server untuk merge preview harian
-    const [rawEntries, rawStockpile, rawWb, rawOrelines, rawTruckMaster, rawLgspSurveys] = await Promise.all([
+    // [UPDATE] Ikut memuat /api/truck-master, /api/lgsp-surveys, /api/rompad-mc dan menyimpan salinan data timbangan untuk merge preview harian
+    const [rawEntries, rawStockpile, rawWb, rawOrelines, rawTruckMaster, rawLgspSurveys, rawRompadMc] = await Promise.all([
       fetchVerifiedList("/api/data/entries?limit=50000"),
       fetchVerifiedList("/api/data/stockpile_entries?limit=50000"),
       fetchVerifiedList("/api/data/weighbridge?limit=50000").catch(() => []),
@@ -26,6 +26,7 @@ async function loadDataFromServer(force = false) {
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
       fetchVerifiedList("/api/lgsp-surveys").catch(() => []),
+      fetchVerifiedList("/api/rompad-mc").catch(() => []),
     ]);
 
     if (rawTruckMaster && Array.isArray(rawTruckMaster.truckTypes)) {
@@ -36,6 +37,7 @@ async function loadDataFromServer(force = false) {
     }
 
     masterLgspSurveys = Array.isArray(rawLgspSurveys) ? rawLgspSurveys : [];
+    masterRompadMcSettings = Array.isArray(rawRompadMc) ? rawRompadMc : [];
 
     masterDataLapangan = rawEntries.map(mapEntryRow);
     masterDataStockpile = rawStockpile.map(mapStockpileRow);

@@ -10,11 +10,11 @@ function reconcileStage2(entriesList, stockpileList, weighbridgeList) {
   const rompadRaw = validAll.filter((r) => !isDirectLgspOrRim(r.destination));
   const lgspRaw = validAll.filter((r) => isDirectLgspOrRim(r.destination));
 
-  // [UPDATE] Kunci pencocokan Validasi 2 memakai resolveTruckType (lookup Class & No.Unit ke database master truk)
+  // [UPDATE] Kunci pencocokan Validasi 2 dipisah per Project (RR / HR / RR UG) + resolveTruckType (master truk DB)
   const olKey = (r) => norm(r.oreline_raw_id || r.oreline_id);
   const projOf = (v) => normProjectCode(v) || s(v).trim().toUpperCase() || "RR";
-  const key4Of = (date, shift, truckType, truckNo) =>
-    [norm(date), norm(normShift(shift)), norm(resolveTruckType(truckType, truckNo)), normTruckNo(truckNo)].join("|");
+  const key5Of = (project, date, shift, truckType, truckNo) =>
+    [norm(projOf(project)), norm(date), norm(normShift(shift)), norm(resolveTruckType(truckType, truckNo)), normTruckNo(truckNo)].join("|");
 
   // Kelompokkan ROMPAD berdasarkan (Date, Shift, Oreline_ID, Truck Type)
   const rompadGroupMap = new Map();
@@ -67,12 +67,12 @@ function reconcileStage2(entriesList, stockpileList, weighbridgeList) {
     slot.ton_internal += Number(r.tonase || 0);
   }
 
-  const wbByKey4 = new Map();
+  const wbByKey5 = new Map();
   const wbSorted = [...weighbridgeList].sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
   for (const w of wbSorted) {
-    const k4 = key4Of(w.date, w.shift, w.truck_type, w.truck_number);
-    if (!wbByKey4.has(k4)) wbByKey4.set(k4, []);
-    wbByKey4.get(k4).push(w);
+    const k5 = key5Of(w.project, w.date, w.shift, w.truck_type, w.truck_number);
+    if (!wbByKey5.has(k5)) wbByKey5.set(k5, []);
+    wbByKey5.get(k5).push(w);
   }
 
   const allRompadGroups = [...rompadGroupMap.values()].sort(
@@ -83,18 +83,18 @@ function reconcileStage2(entriesList, stockpileList, weighbridgeList) {
       a.first_id - b.first_id
   );
 
-  // Alokasikan baris weighbridge 1-to-1 per (Date, Shift, Truck Type, Truck Number)
-  const slotsByKey4 = new Map();
+  // Alokasikan baris weighbridge 1-to-1 per (Project, Date, Shift, Truck Type, Truck Number)
+  const slotsByKey5 = new Map();
   for (const g of allRompadGroups) {
     for (const slot of g.truckSlots.values()) {
-      const k4 = key4Of(g.date, g.shift, g.truck_type, slot.display);
-      if (!slotsByKey4.has(k4)) slotsByKey4.set(k4, []);
-      slotsByKey4.get(k4).push(slot);
+      const k5 = key5Of(g.project, g.date, g.shift, g.truck_type, slot.display);
+      if (!slotsByKey5.has(k5)) slotsByKey5.set(k5, []);
+      slotsByKey5.get(k5).push(slot);
     }
   }
 
-  for (const [k4, slots] of slotsByKey4.entries()) {
-    const wbList = wbByKey4.get(k4) || [];
+  for (const [k5, slots] of slotsByKey5.entries()) {
+    const wbList = wbByKey5.get(k5) || [];
     let offset = 0;
     slots.forEach((slot, idx) => {
       const isLast = idx === slots.length - 1;
@@ -124,8 +124,12 @@ function reconcileStage2(entriesList, stockpileList, weighbridgeList) {
     });
   }
 
-  // [UPDATE] Catat tanggal yang sudah memiliki data CSV timbangan agar tanggal tanpa CSV tampil netral (MENUNGGU CSV)
-  const wbDates = new Set(weighbridgeList.map((w) => norm(w.date)).filter(Boolean));
+  // [UPDATE] Catat (Project, Tanggal) yang sudah memiliki data CSV timbangan agar Pit lain tetap netral (MENUNGGU CSV)
+  const wbProjectDates = new Set(
+    weighbridgeList
+      .filter((w) => norm(w.date))
+      .map((w) => `${norm(projOf(w.project))}|${norm(w.date)}`)
+  );
 
   // Evaluasi status MATCH / MISMATCH / WAITING per grup Oreline_ID berdasarkan kelengkapan truck & kecocokan load
   for (const g of allRompadGroups) {
@@ -146,7 +150,7 @@ function reconcileStage2(entriesList, stockpileList, weighbridgeList) {
     g.wb_ore_netto_kg = slots.reduce((acc, sl) => acc + sl.wb_ore_netto_kg, 0);
     g.has_mud = g.project === "RR UG" && g.wb_mud_count > 0;
     g.has_wb = g.load_wb > 0;
-    g.has_wb_date = wbDates.has(norm(g.date));
+    g.has_wb_date = wbProjectDates.has(`${norm(g.project)}|${norm(g.date)}`);
     g.truck_type_raw = [...g.raw_truck_types].filter(Boolean).join(", ");
     g.destination = [...g.destinations].filter(Boolean).join(", ") || "-";
 
@@ -682,20 +686,43 @@ function parseWeighbridgeArrayBuffer(buf, targetProject = "RR") {
   return { ok, bad };
 }
 
-function setWeighbridgePreviewButtons(show, csvDates = []) {
-  const saveBtn = document.getElementById("wb-save-btn");
-  const discardBtn = document.getElementById("wb-discard-btn");
-  const dateBox = document.getElementById("wb-preview-date-box");
-  if (saveBtn) saveBtn.classList.toggle("hidden", !show);
-  if (discardBtn) discardBtn.classList.toggle("hidden", !show);
-  if (dateBox) dateBox.classList.toggle("hidden", !(show && csvDates.length > 1));
+function detectWeighbridgeProject(fileName, rows = []) {
+  const fn = s(fileName).toUpperCase();
+  if (/RR[\s_-]*UG|RIVER[\s_-]*REEF[\s_-]*UG|UNDERGROUND|\bUG\b/.test(fn)) return "RR UG";
+  if (/HILL[\s_-]*REEF|\bHR\b|\bPB01\b/.test(fn)) return "HR";
+  if (/RIVER[\s_-]*REEF|\bRR\b|\bPA01\b/.test(fn)) return "RR";
+  if (Array.isArray(rows) && rows.length) {
+    const ugCount = rows.filter(
+      (r) => s(r.truck_type).toUpperCase() === "DT UG" || /^UT/i.test(s(r.truck_number))
+    ).length;
+    if (ugCount > rows.length / 2) return "RR UG";
+
+    // Fallback: cocokkan (date, truck_no) terhadap data stockpile internal agar file tanpa nama pit di filename tetap akurat
+    const rowKeys = new Set(rows.map((r) => `${s(r.date).trim()}|${normTruckNo(r.truck_number)}`));
+    const pitVotes = { RR: 0, HR: 0, "RR UG": 0 };
+    for (const st of masterDataStockpile) {
+      if (isDirectLgspOrRim(st.destination)) continue;
+      const k = `${s(st.date).trim()}|${normTruckNo(st.truck_number)}`;
+      if (!rowKeys.has(k)) continue;
+      const p = normProjectCode(st.pit) || "RR";
+      if (pitVotes[p] != null) pitVotes[p] += 1;
+    }
+    const best = Object.entries(pitVotes).sort((a, b) => b[1] - a[1])[0];
+    if (best && best[1] > 0) return best[0];
+  }
+  return "RR";
 }
 
-function applyWeighbridgePreviewSelection(selectedDate) {
-  const chosen = selectedDate && selectedDate !== "ALL" ? selectedDate : "ALL";
-  const scopedOk = chosen === "ALL"
-    ? pendingWeighbridgeRows
-    : pendingWeighbridgeRows.filter((r) => s(r.date).trim() === chosen);
+function setWeighbridgePreviewButtons(show) {
+  const saveBtn = document.getElementById("wb-save-btn");
+  const discardBtn = document.getElementById("wb-discard-btn");
+  if (saveBtn) saveBtn.classList.toggle("hidden", !show);
+  if (discardBtn) discardBtn.classList.toggle("hidden", !show);
+}
+
+function applyWeighbridgePreviewSelection(selectedProject) {
+  const chosenProject = normProjectCode(selectedProject) || "RR";
+  const scopedOk = pendingWeighbridgeRows.map((r) => ({ ...r, project: chosenProject }));
 
   const csvDates = [...new Set(scopedOk.map((r) => s(r.date).trim()).filter(Boolean))].sort();
   const csvDateSet = new Set(csvDates);
@@ -703,14 +730,19 @@ function applyWeighbridgePreviewSelection(selectedDate) {
   const serverGroups = reconcileStage2(masterDataLapangan, masterDataStockpile, serverWeighbridgeCache).rompadGroups;
   const alreadyMatchedDates = new Set();
   for (const d of csvDates) {
-    const dayGroups = serverGroups.filter((g) => s(g.date).trim() === d);
+    const dayGroups = serverGroups.filter(
+      (g) => s(g.date).trim() === d && (normProjectCode(g.project || g.pit) || "RR") === chosenProject
+    );
     if (dayGroups.length && dayGroups.every((g) => g.status === "MATCH")) {
       alreadyMatchedDates.add(d);
     }
   }
 
   const keptServerRows = serverWeighbridgeCache.filter(
-    (r) => !csvDateSet.has(s(r.date).trim()) || alreadyMatchedDates.has(s(r.date).trim())
+    (r) =>
+      (normProjectCode(r.project) || "RR") !== chosenProject ||
+      !csvDateSet.has(s(r.date).trim()) ||
+      alreadyMatchedDates.has(s(r.date).trim())
   );
   const previewNewRows = scopedOk.filter((r) => !alreadyMatchedDates.has(s(r.date).trim()));
 
@@ -722,13 +754,7 @@ function applyWeighbridgePreviewSelection(selectedDate) {
   populateMonthFilter();
   updateValidationBadgesOnly();
   renderValidasi2AndSubpages();
-  return { scopedOk, alreadyMatchedDates };
-}
-
-function onWeighbridgePreviewDateChange() {
-  const sel = document.getElementById("wb-preview-date-select");
-  if (!sel || !hasUnsavedWeighbridge) return;
-  applyWeighbridgePreviewSelection(sel.value);
+  return { scopedOk, alreadyMatchedDates, chosenProject };
 }
 
 /*Manggil Data*/
@@ -757,37 +783,16 @@ async function handleWeighbridgeUpload(event) {
       throw new Error("File kosong (0 byte)");
     }
 
-    // [UPDATE] Baca baris terlihat saja (skip hidden AutoFilter Excel) + izinkan pilih 1 tanggal saat file berisi banyak tanggal
+    // [UPDATE] Baca seluruh baris valid terlihat di file + deteksi otomatis Pit (RR / HR / RR UG) di balik layar
     const { ok, bad } = parseWeighbridgeArrayBuffer(buf);
-    const allCsvDates = [...new Set(ok.map((r) => s(r.date).trim()).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+    const detectedProject = detectWeighbridgeProject(file.name, ok);
 
     pendingWeighbridgeFile = file;
     pendingWeighbridgeRows = ok;
     hasUnsavedWeighbridge = true;
 
-    const previewSel = document.getElementById("wb-preview-date-select");
-    let initialChoice = "ALL";
-    if (previewSel) {
-      previewSel.replaceChildren();
-      const allOpt = document.createElement("option");
-      allOpt.value = "ALL";
-      allOpt.textContent = `Semua (${allCsvDates.length} tgl)`;
-      previewSel.appendChild(allOpt);
-      allCsvDates.forEach((d) => {
-        const opt = document.createElement("option");
-        opt.value = d;
-        opt.textContent = d;
-        previewSel.appendChild(opt);
-      });
-      const currentRompadDate = s(document.getElementById("v2-rompad-filter-date")?.value).trim();
-      if (allCsvDates.length > 1 && currentRompadDate && allCsvDates.includes(currentRompadDate)) {
-        initialChoice = currentRompadDate;
-      }
-      previewSel.value = initialChoice;
-    }
-
-    const { scopedOk, alreadyMatchedDates } = applyWeighbridgePreviewSelection(initialChoice);
-    setWeighbridgePreviewButtons(true, allCsvDates);
+    const { scopedOk, alreadyMatchedDates } = applyWeighbridgePreviewSelection(detectedProject);
+    setWeighbridgePreviewButtons(true);
 
     if (statusEl) {
       statusEl.dataset.customMsg = "1";
@@ -795,7 +800,7 @@ async function handleWeighbridgeUpload(event) {
       const keptInfo = alreadyMatchedDates.size
         ? ` (${alreadyMatchedDates.size} tanggal sudah MATCH tetap dipertahankan)`
         : "";
-      statusEl.textContent = `Preview lokal "${file.name}": ${scopedOk.length} baris terbaca${skipInfo}${keptInfo}.`;
+      statusEl.textContent = `Preview lokal "${file.name}" (${detectedProject}): ${scopedOk.length} baris terbaca${skipInfo}${keptInfo}.`;
     }
   } catch (err) {
     console.error("Gagal membaca file weighbridge:", err);
@@ -842,11 +847,8 @@ async function saveWeighbridgeToServer() {
       statusEl.textContent = `Mem-backup "${file.name}" ke data...`;
     }
 
-    const previewSel = document.getElementById("wb-preview-date-select");
-    const chosenDate = previewSel && previewSel.value && previewSel.value !== "ALL" ? previewSel.value : "";
-    const qs = chosenDate
-      ? `name=${encodeURIComponent(file.name)}&date=${encodeURIComponent(chosenDate)}`
-      : `name=${encodeURIComponent(file.name)}`;
+    const detectedProject = detectWeighbridgeProject(file.name, pendingWeighbridgeRows);
+    const qs = `name=${encodeURIComponent(file.name)}&project=${encodeURIComponent(detectedProject)}`;
 
     const buf = await file.arrayBuffer();
     const res = await fetch(`/api/weighbridge/upload?${qs}`, {
@@ -868,19 +870,19 @@ async function saveWeighbridgeToServer() {
     pendingWeighbridgeFile = null;
     pendingWeighbridgeRows = [];
     hasUnsavedWeighbridge = false;
-    setWeighbridgePreviewButtons(false, []);
+    setWeighbridgePreviewButtons(false);
 
     await loadDataFromServer(true);
     renderValidasi2AndSubpages();
 
-    // [UPDATE] Ringkas notifikasi simpan tanpa mencetak daftar panjang tanggal
+    // [UPDATE] Ringkas notifikasi backup tanpa mencetak daftar panjang tanggal
     if (statusEl) {
       statusEl.dataset.customMsg = "1";
       const skipInfo = data.dilewati ? `, ${data.dilewati} baris dilewati` : "";
       const keptDates = Array.isArray(data.tanggal_terlindungi) && data.tanggal_terlindungi.length
         ? ` • ${data.tanggal_terlindungi.length} tanggal sudah MATCH dipertahankan.`
         : "";
-      statusEl.textContent = `Ter-backup "${file.name}": ${data.masuk || 0} baris masuk${skipInfo}. Total data: ${masterDataWeighbridge.length} baris.${keptDates}`;
+      statusEl.textContent = `Ter-backup "${file.name}" (${data.project || detectedProject}): ${data.masuk || 0} baris masuk${skipInfo}. Total data: ${masterDataWeighbridge.length} baris.${keptDates}`;
     }
 
     const skipMsg = data.dilewati
@@ -891,7 +893,7 @@ async function saveWeighbridgeToServer() {
       : "";
     await appAlert({
       title: "Backup Data Timbangan Berhasil",
-      subtitle: file.name,
+      subtitle: `${file.name} (${data.project || detectedProject})`,
       message: `Berhasil backup ke data: ${data.masuk || 0} baris masuk.${skipMsg}${keptMsg}`,
       tone: "success",
     });
@@ -918,23 +920,360 @@ async function discardLocalWeighbridge() {
   pendingWeighbridgeFile = null;
   pendingWeighbridgeRows = [];
   hasUnsavedWeighbridge = false;
-  setWeighbridgePreviewButtons(false, []);
+  setWeighbridgePreviewButtons(false);
   const statusEl = document.getElementById("wb-upload-status");
   if (statusEl) delete statusEl.dataset.customMsg;
   await loadDataFromServer(true);
   renderValidasi2AndSubpages();
 }
 
+function formatBackupTimestamp(isoStr) {
+  if (!isoStr) return "-";
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return s(isoStr).slice(0, 16);
+  const pad2 = (n) => String(n).padStart(2, "0");
+  return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+function closeWeighbridgeBackupModal() {
+  const modal = document.getElementById("wb-backup-modal");
+  if (modal) modal.classList.remove("flex");
+}
+
+async function openWeighbridgeBackupModal() {
+  const modal = document.getElementById("wb-backup-modal");
+  if (!modal) {
+    return clearServerWeighbridge();
+  }
+  if (!modal.dataset.bound) {
+    modal.dataset.bound = "1";
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeWeighbridgeBackupModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      const dlg = document.getElementById("app-dialog-modal");
+      if (dlg && dlg.classList.contains("flex")) return;
+      if (modal.classList.contains("flex")) closeWeighbridgeBackupModal();
+    });
+  }
+  modal.classList.add("flex");
+  await loadWeighbridgeBackupList();
+}
+
+const WB_BACKUP_MONTH_NAMES = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+];
+let wbBackupListCache = [];
+
+function getWbBackupItemYears(it) {
+  if (Array.isArray(it.years) && it.years.length) return it.years.map((y) => String(y));
+  const ys = new Set();
+  const minY = s(it.min_date).slice(0, 4);
+  const maxY = s(it.max_date).slice(0, 4);
+  if (/^\d{4}$/.test(minY)) ys.add(minY);
+  if (/^\d{4}$/.test(maxY)) ys.add(maxY);
+  return [...ys];
+}
+
+function getWbBackupItemMonths(it) {
+  if (Array.isArray(it.months) && it.months.length) return it.months.map((m) => Number(m)).filter((m) => m >= 1 && m <= 12);
+  const ms = new Set();
+  const minM = Number(s(it.min_date).slice(5, 7));
+  const maxM = Number(s(it.max_date).slice(5, 7));
+  if (minM >= 1 && minM <= 12) ms.add(minM);
+  if (maxM >= 1 && maxM <= 12) ms.add(maxM);
+  return [...ms];
+}
+
+function getFilteredWbBackupItems() {
+  const fYear = s(document.getElementById("wb-backup-filter-year")?.value || "ALL");
+  const fMonth = s(document.getElementById("wb-backup-filter-month")?.value || "ALL");
+  const fProj = s(document.getElementById("wb-backup-filter-project")?.value || "ALL");
+
+  const filtered = wbBackupListCache.filter((it) => {
+    const proj = normProjectCode(it.project) || "RR";
+    if (fProj !== "ALL" && proj !== fProj) return false;
+    if (fYear !== "ALL" && !getWbBackupItemYears(it).includes(fYear)) return false;
+    if (fMonth !== "ALL" && !getWbBackupItemMonths(it).includes(Number(fMonth))) return false;
+    return true;
+  });
+
+  return {
+    filtered,
+    isFiltered: fYear !== "ALL" || fMonth !== "ALL" || fProj !== "ALL",
+    fYear,
+    fMonth,
+    fProj,
+  };
+}
+
+function populateWeighbridgeBackupFilters() {
+  const yearSel = document.getElementById("wb-backup-filter-year");
+  const monthSel = document.getElementById("wb-backup-filter-month");
+
+  if (yearSel) {
+    const keepY = yearSel.value || "ALL";
+    const years = [...new Set(wbBackupListCache.flatMap(getWbBackupItemYears))].sort((a, b) => b.localeCompare(a));
+    yearSel.replaceChildren();
+    const allOpt = document.createElement("option");
+    allOpt.value = "ALL";
+    allOpt.textContent = "Semua Tahun";
+    yearSel.appendChild(allOpt);
+    years.forEach((y) => {
+      const opt = document.createElement("option");
+      opt.value = y;
+      opt.textContent = y;
+      yearSel.appendChild(opt);
+    });
+    yearSel.value = keepY === "ALL" || years.includes(keepY) ? keepY : "ALL";
+  }
+
+  if (monthSel) {
+    const keepM = monthSel.value || "ALL";
+    const months = [...new Set(wbBackupListCache.flatMap(getWbBackupItemMonths))].sort((a, b) => a - b);
+    monthSel.replaceChildren();
+    const allOpt = document.createElement("option");
+    allOpt.value = "ALL";
+    allOpt.textContent = "Semua Bulan";
+    monthSel.appendChild(allOpt);
+    months.forEach((m) => {
+      const opt = document.createElement("option");
+      opt.value = String(m);
+      opt.textContent = WB_BACKUP_MONTH_NAMES[m - 1] || `Bulan ${m}`;
+      monthSel.appendChild(opt);
+    });
+    monthSel.value = keepM === "ALL" || months.includes(Number(keepM)) ? keepM : "ALL";
+  }
+}
+
+function renderWeighbridgeBackupList() {
+  const bodyEl = document.getElementById("wb-backup-modal-body");
+  const subEl = document.getElementById("wb-backup-modal-sub");
+  const delAllBtn = document.getElementById("wb-delete-all-btn");
+  if (!bodyEl) return;
+
+  const { filtered, isFiltered } = getFilteredWbBackupItems();
+  const totalRows = filtered.reduce((acc, it) => acc + (Number(it.active_rows) || 0), 0);
+
+  if (subEl) {
+    if (!wbBackupListCache.length) {
+      subEl.textContent = "Belum ada file backup timbangan yang tersimpan.";
+    } else if (isFiltered) {
+      subEl.textContent = `Menampilkan ${filtered.length} dari ${wbBackupListCache.length} file (${totalRows} baris aktif sesuai filter).`;
+    } else {
+      subEl.textContent = `${wbBackupListCache.length} file tersimpan (${totalRows} baris aktif). Hapus satu file tertentu atau gunakan filter.`;
+    }
+  }
+
+  if (delAllBtn) {
+    delAllBtn.disabled = filtered.length === 0;
+    delAllBtn.classList.toggle("hidden", filtered.length === 0);
+    delAllBtn.textContent = isFiltered
+      ? `Hapus Data Terfilter (${filtered.length} file)`
+      : "Hapus Semua Data";
+  }
+
+  if (!wbBackupListCache.length) {
+    bodyEl.innerHTML = `<p class="text-xs text-muted italic" style="text-align:center;padding:28px 0;">Belum ada file backup timbangan tersimpan.</p>`;
+    return;
+  }
+
+  if (!filtered.length) {
+    bodyEl.innerHTML = `<p class="text-xs text-muted italic" style="text-align:center;padding:28px 0;">Tidak ada file backup yang cocok dengan filter Tahun / Bulan / Pit ini.</p>`;
+    return;
+  }
+
+  const rowsHtml = filtered
+    .map((it) => {
+      const proj = normProjectCode(it.project) || "RR";
+      const minD = s(it.min_date).slice(0, 10);
+      const maxD = s(it.max_date).slice(0, 10);
+      const dateRange = !minD
+        ? "-"
+        : minD === maxD
+        ? minD
+        : `${minD} s/d ${maxD}`;
+      const dateNote = Number(it.date_count) > 1 ? ` <span class="text-muted">(${it.date_count} tgl)</span>` : "";
+      const activeRows = Number(it.active_rows) || 0;
+      const uploadedStr = formatBackupTimestamp(it.uploaded_at);
+      const fileName = s(it.file_name || "upload");
+      return `
+        <tr>
+          <td class="p-2.5 text-center"><span class="badge">${esc(proj)}</span></td>
+          <td class="p-2.5" style="max-width:220px;white-space:normal;word-break:break-word;font-weight:600;">${esc(fileName)}</td>
+          <td class="p-2.5 font-mono text-xs">${esc(dateRange)}${dateNote}</td>
+          <td class="p-2.5 text-center font-mono">${activeRows}</td>
+          <td class="p-2.5 font-mono text-xs text-muted">${esc(uploadedStr)}</td>
+          <td class="p-2.5 text-center">
+            <button type="button"
+              class="btn-outline text-xs text-red"
+              data-wb-del-id="${esc(it.id)}"
+              data-wb-del-name="${esc(fileName)}"
+              data-wb-del-rows="${activeRows}"
+              data-wb-del-proj="${esc(proj)}"
+              onclick="deleteWeighbridgeBatch(Number(this.dataset.wbDelId), this.dataset.wbDelName, Number(this.dataset.wbDelRows), this.dataset.wbDelProj, this)">
+              Hapus
+            </button>
+          </td>
+        </tr>`;
+    })
+    .join("");
+
+  bodyEl.innerHTML = `
+    <div class="table-container" style="margin:0;">
+      <div class="table-responsive">
+        <table class="data-table text-xs">
+          <thead>
+            <tr>
+              <th class="p-2.5 text-center">Pit</th>
+              <th class="p-2.5">Nama File</th>
+              <th class="p-2.5">Tanggal Data</th>
+              <th class="p-2.5 text-center">Baris</th>
+              <th class="p-2.5">Waktu Backup</th>
+              <th class="p-2.5 text-center">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+async function loadWeighbridgeBackupList() {
+  const bodyEl = document.getElementById("wb-backup-modal-body");
+  if (!bodyEl) return;
+
+  bodyEl.innerHTML = `<p class="text-xs text-muted italic" style="text-align:center;padding:24px 0;">Memuat daftar file backup...</p>`;
+  try {
+    const res = await fetch("/api/weighbridge/uploads", { cache: "no-store" });
+    const list = await res.json().catch(() => []);
+    if (!res.ok) {
+      throw new Error((list && list.error && list.error.message) || `HTTP ${res.status}`);
+    }
+    wbBackupListCache = Array.isArray(list) ? list : [];
+    populateWeighbridgeBackupFilters();
+    renderWeighbridgeBackupList();
+  } catch (err) {
+    console.error("Gagal memuat daftar file backup:", err);
+    bodyEl.innerHTML = `<p class="text-xs text-red italic" style="text-align:center;padding:24px 0;">Gagal memuat daftar file backup: ${esc(err.message || "Terjadi kesalahan")}</p>`;
+  }
+}
+
+async function deleteWeighbridgeBatch(batchId, fileName, activeRows, proj, btnEl) {
+  const ok = await appConfirm({
+    title: "Hapus File Backup Ini?",
+    subtitle: `${fileName} (${proj || "RR"})`,
+    message: `Data timbangan dari file "${fileName}" (${activeRows} baris) akan dihapus permanen.\nFile backup lainnya tidak akan terhapus.`,
+    confirmText: "Ya, Hapus File",
+    danger: true,
+  });
+  if (!ok) return;
+
+  const prevText = btnEl ? btnEl.textContent : "";
+  try {
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = "Menghapus...";
+    }
+    const qs = batchId === 0 && proj ? `?project=${encodeURIComponent(proj)}` : "";
+    const res = await fetch(`/api/weighbridge/uploads/${encodeURIComponent(batchId)}${qs}`, { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error((data && data.error && data.error.message) || `HTTP ${res.status}`);
+    }
+
+    const statusEl = document.getElementById("wb-upload-status");
+    if (statusEl) delete statusEl.dataset.customMsg;
+    await loadDataFromServer(true);
+    renderValidasi2AndSubpages();
+    await loadWeighbridgeBackupList();
+  } catch (err) {
+    console.error("Gagal menghapus file backup:", err);
+    await appAlert({
+      title: "Gagal Menghapus File Backup",
+      message: err.message || "Terjadi kesalahan saat menghapus file backup.",
+      tone: "error",
+    });
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = prevText;
+    }
+  }
+}
+
+async function deleteFilteredOrAllWeighbridge() {
+  const { filtered, isFiltered, fYear, fMonth, fProj } = getFilteredWbBackupItems();
+  if (!isFiltered) {
+    return clearServerWeighbridge();
+  }
+  if (!filtered.length) return;
+
+  const totalRows = filtered.reduce((acc, it) => acc + (Number(it.active_rows) || 0), 0);
+  const parts = [];
+  if (fYear !== "ALL") parts.push(`Tahun ${fYear}`);
+  if (fMonth !== "ALL") parts.push(WB_BACKUP_MONTH_NAMES[Number(fMonth) - 1] || `Bulan ${fMonth}`);
+  if (fProj !== "ALL") parts.push(`Pit ${fProj}`);
+  const filterLabel = parts.join(" • ");
+
+  const ok = await appConfirm({
+    title: "Hapus Data Backup Terfilter?",
+    subtitle: filterLabel,
+    message: `Sebanyak ${filtered.length} file (${totalRows} baris) sesuai filter (${filterLabel}) akan dihapus permanen.\nFile di luar filter tetap aman.`,
+    confirmText: `Ya, Hapus ${filtered.length} File`,
+    danger: true,
+  });
+  if (!ok) return;
+
+  const btn = document.getElementById("wb-delete-all-btn");
+  const prevText = btn ? btn.textContent : "";
+  try {
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Menghapus...";
+    }
+    const ids = filtered.map((it) => Number(it.id));
+    const res = await fetch("/api/weighbridge/uploads/delete-many", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids, orphan_project: fProj !== "ALL" ? fProj : null }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error((data && data.error && data.error.message) || `HTTP ${res.status}`);
+    }
+
+    const statusEl = document.getElementById("wb-upload-status");
+    if (statusEl) delete statusEl.dataset.customMsg;
+    await loadDataFromServer(true);
+    renderValidasi2AndSubpages();
+    await loadWeighbridgeBackupList();
+  } catch (err) {
+    console.error("Gagal menghapus file terfilter:", err);
+    await appAlert({
+      title: "Gagal Menghapus Data Terfilter",
+      message: err.message || "Terjadi kesalahan saat menghapus data.",
+      tone: "error",
+    });
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = prevText;
+    }
+  }
+}
+
 async function clearServerWeighbridge() {
   const ok = await appConfirm({
     title: "Hapus Semua Data Timbangan?",
-    subtitle: "Data weighbridge tersimpan",
-    message: "Seluruh data timbangan (weighbridge) yang tersimpan akan dihapus permanen.",
+    subtitle: "Seluruh file backup timbangan",
+    message: "Seluruh data timbangan (weighbridge) dari semua file backup akan dihapus permanen.",
     confirmText: "Ya, Hapus Semua",
     danger: true,
   });
   if (!ok) return;
-  const clearBtn = document.getElementById("wb-clear-btn");
+  const clearBtn = document.getElementById("wb-delete-all-btn") || document.getElementById("wb-clear-btn");
   const statusEl = document.getElementById("wb-upload-status");
   const prevText = clearBtn ? clearBtn.textContent : "";
 
@@ -956,6 +1295,10 @@ async function clearServerWeighbridge() {
     if (statusEl) delete statusEl.dataset.customMsg;
     await loadDataFromServer(true);
     renderValidasi2AndSubpages();
+    const modal = document.getElementById("wb-backup-modal");
+    if (modal && modal.classList.contains("flex")) {
+      await loadWeighbridgeBackupList();
+    }
   } catch (err) {
     console.error("Gagal menghapus data timbangan:", err);
     await appAlert({

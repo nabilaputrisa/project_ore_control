@@ -269,10 +269,23 @@ CREATE TABLE IF NOT EXISTS lgsp_weekly_surveys (
   survey_tonnage numeric(14,4) NOT NULL,
   prev_stock_tonnage numeric(14,4) NOT NULL DEFAULT 0,
   diff_tonnage numeric(14,4) NOT NULL,
+  truck_factors jsonb,
   updated_at timestamptz DEFAULT now(),
   UNIQUE (scope, week_start)
 );
 ALTER TABLE lgsp_weekly_surveys ADD COLUMN IF NOT EXISTS scope text NOT NULL DEFAULT 'LGSP';
+ALTER TABLE lgsp_weekly_surveys ADD COLUMN IF NOT EXISTS truck_factors jsonb;
+
+-- [BARU] Pengaturan Moisture Content (MC%) ROMPAD per Project/Bucket & Bulan + snapshot Truck Factor
+CREATE TABLE IF NOT EXISTS rompad_mc_settings (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  bucket text NOT NULL,
+  month_ym text NOT NULL,
+  mc_pct numeric(6,3) NOT NULL DEFAULT 4 CHECK (mc_pct >= 0 AND mc_pct <= 100),
+  truck_factors jsonb,
+  updated_at timestamptz DEFAULT now(),
+  UNIQUE (bucket, month_ym)
+);
 
 GRANT ALL ON ALL TABLES IN SCHEMA public TO app_user;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO app_user;
@@ -292,3 +305,4 @@ ALTER TABLE IF EXISTS adjustment_runs OWNER TO app_user;
 ALTER TABLE IF EXISTS truck_types OWNER TO app_user;
 ALTER TABLE IF EXISTS trucks OWNER TO app_user;
 ALTER TABLE IF EXISTS lgsp_weekly_surveys OWNER TO app_user;
+ALTER TABLE IF EXISTS rompad_mc_settings OWNER TO app_user;
